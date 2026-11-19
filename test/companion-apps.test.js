@@ -24,18 +24,18 @@ function fixture(saved = null) {
 }
 
 test("public companion defaults are empty and unconfigured shortcuts never navigate",()=>{
-  assert.deepEqual(COMPANION_DEFAULTS,{mirror:"",hermes:""});
+  assert.deepEqual(COMPANION_DEFAULTS,{mirror:"",hermes:"",opencodex:""});
   const f=fixture();try{const apps=f.start(),links=f.container.all("a"),inputs=f.container.all("input");
-    assert.deepEqual(apps.urls,COMPANION_DEFAULTS);assert.equal(inputs.length,2);assert.equal(links.length,2);
+    assert.deepEqual(apps.urls,COMPANION_DEFAULTS);assert.equal(inputs.length,3);assert.equal(links.length,3);
     for(const [index,link]of links.entries()){
       assert.equal(link.href,undefined);assert.equal(link.attrs["aria-disabled"],"true");link.click();assert.equal(link.navigations,0);assert.equal(f.doc.activeElement,inputs[index]);
-      f.doc.fire("keydown",{altKey:true,key:String(index+2),target:f.container});assert.equal(f.doc.activeElement,inputs[index]);assert.equal(link.navigations,0);
+      f.doc.fire("keydown",{altKey:true,key:["2","3","5"][index],target:f.container});assert.equal(f.doc.activeElement,inputs[index]);assert.equal(link.navigations,0);
     }
   }finally{f.restore();}
 });
-test("both companion URLs can be configured and cleared with local-only allowlisted preferences",()=>{
+test("companion URLs can be configured and cleared with local-only allowlisted preferences",()=>{
   const f=fixture();try{const apps=f.start(),inputs=f.container.all("input"),links=f.container.all("a"),form=f.container.all("form")[0];
-    const urls=["https://example.com/mirror","https://example.com/hermes"];
+    const urls=["https://example.com/mirror","https://example.com/hermes","https://example.com/dashboard"];
     inputs.forEach((input,index)=>{input.value=urls[index];});form.fire("submit");
     assert.deepEqual(Object.values(apps.urls),urls);assert.deepEqual(Object.values(JSON.parse(f.values.get("codex-companion-urls"))),urls);
     links.forEach((link,index)=>{assert.equal(link.href,urls[index]);assert.equal(link.attrs["aria-disabled"],undefined);});
@@ -47,8 +47,25 @@ test("both companion URLs can be configured and cleared with local-only allowlis
 test("invalid fields cannot partially save or re-enable unsafe stored URLs",()=>{
   const f=fixture({mirror:"https://example.com/?token=synthetic",hermes:"https://example.com/old",extra:"unused"});
   try{const apps=f.start(),inputs=f.container.all("input"),form=f.container.all("form")[0];
-    assert.deepEqual(apps.urls,{mirror:"",hermes:"https://example.com/old"});
+    assert.deepEqual(apps.urls,{mirror:"",hermes:"https://example.com/old",opencodex:""});
     inputs[0].value="https://example.com/new";inputs[1].value="https://user:pass@example.com";form.fire("submit");
     assert.equal(apps.urls.mirror,"");assert.equal(apps.urls.hermes,"https://example.com/old");assert.equal(inputs[1].attrs["aria-invalid"],"true");
+  }finally{f.restore();}
+});
+
+test("server companion targets are temporary, validated overrides of browser preferences",()=>{
+  const f=fixture({mirror:"https://example.com/preference"});
+  try{
+    const apps=f.start(), form=f.container.all("form")[0];
+    apps.setTargets([
+      {id:"mirror",url:"https://example.com/managed"},
+      {id:"hermes",url:"https://example.com/?token=synthetic"},
+      {id:"unknown",url:"https://example.com/ignored"}
+    ]);
+    assert.deepEqual(apps.urls,{mirror:"https://example.com/managed",hermes:"",opencodex:""});
+    form.fire("submit");
+    assert.equal(JSON.parse(f.values.get("codex-companion-urls")).mirror,"https://example.com/preference");
+    apps.setTargets([]);
+    assert.equal(apps.urls.mirror,"https://example.com/preference");
   }finally{f.restore();}
 });

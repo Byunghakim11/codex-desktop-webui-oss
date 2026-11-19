@@ -542,8 +542,10 @@ button {
 .file-download, .file-copy { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); padding: 5px 8px; font-size: 11px; text-decoration: none; cursor: pointer; }
 .file-text { margin: 8px 16px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font: 11px/1.7 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; }
 .file-image { display: block; max-width: calc(100% - 32px); height: auto; margin: 12px auto; border-radius: 6px; }
-.files-resize { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 5px; cursor: col-resize; touch-action: none; }
+.files-resize { position: absolute; z-index: 2; top: 0; bottom: 0; left: 0; width: 8px; cursor: col-resize; touch-action: none; }
 .files-resize:hover, .files-resize:focus-visible { background: var(--accent); }
+.app-shell.files-resizing { cursor: col-resize; user-select: none; }
+.app-shell.files-resizing .mmc-dock-frame { pointer-events: none; }
 .files-backdrop { display: none; }
 .files-controls { padding: 8px 12px; display: grid; gap: 8px; }
 .files-tabs { display: flex; gap: 5px; }
@@ -555,7 +557,7 @@ button {
 .pdf-toolbar button { border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; background: var(--panel); color: var(--ink); cursor: pointer; }
 .pdf-toolbar button:disabled { opacity: .4; cursor: default; }
 .pdf-canvas { display: block; max-width: 100%; max-height: 70vh; object-fit: contain; height: auto; background: white; box-shadow: 0 2px 10px #0003; margin: 0 auto; }
-@media (max-width: 1279px) {
+@media (max-width: 900px) {
   .app-shell.files-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
   .files-panel { position: fixed; z-index: 75; right: 0; top: 0; width: min(var(--files-width, 380px), 100vw); box-shadow: -16px 0 60px #0003; }
   .files-backdrop { display: block; position: fixed; inset: 0; z-index: 74; border: 0; background: #0005; cursor: default; }
@@ -3038,7 +3040,7 @@ body {
 .files-open .files-edge-toggle { right: calc(min(var(--files-width, 380px), 100vw) - 1px); }
 .files-open .files-edge-chevron { transform: rotate(180deg); }
 .files-toggle:focus-visible, .activity-toggle:focus-visible, .question-card-form :focus-visible, .companion-menu :focus-visible { outline: 2px solid var(--connected); outline-offset: 2px; }
-@media (max-width: 1279px) { .files-open .files-edge-toggle { visibility: hidden; } }
+@media (max-width: 900px) { .files-open .files-edge-toggle { visibility: hidden; } }
 @media (max-width: 600px) { .activity-group summary small { display: none; } .async-question-card, .question-reply-card { padding: 12px; } .files-edge-toggle { font-size: 10px; min-height: 64px; } }
 @media (prefers-reduced-motion: reduce) { .files-panel, .files-edge-toggle { transition: none; } }
 :root { --workflow-border: color-mix(in srgb, currentColor 22%, transparent); }

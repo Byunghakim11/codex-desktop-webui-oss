@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import * as attachmentUi from "../public/chat-attachments.js";
 
 import {
   CHAT_ATTACHMENT_LIMITS,
@@ -8,6 +9,17 @@ import {
 } from "../public/chat-attachments.js";
 
 const MIB = 1024 * 1024;
+
+test('upload failure codes preserve bounded backend reasons and HTTP status without exposing response text',()=>{
+  assert.equal(attachmentUi.attachmentFailureCode('unavailable',503),'UNAVAILABLE');
+  assert.equal(attachmentUi.attachmentFailureCode('upload-aborted'),'UPLOAD_ABORTED');
+  assert.equal(attachmentUi.attachmentFailureCode(undefined,413),'HTTP_413');
+  assert.equal(attachmentUi.attachmentFailureCode(undefined,403),'HTTP_403');
+  assert.equal(attachmentUi.attachmentFailureCode(undefined,502),'HTTP_502');
+  assert.equal(attachmentUi.attachmentFailureCode(undefined,200),'UPLOAD_RESPONSE_INVALID');
+  for(const unsafe of ['<html>blocked</html>','C:\\private\\report.xlsx','owner@example.invalid','A'.repeat(65)])assert.equal(attachmentUi.attachmentFailureCode(unsafe,503),'HTTP_503');
+  assert.equal(attachmentUi.attachmentFailureCode(undefined,0),'UPLOAD_FAILED');
+});
 
 const file = (name, size = 16, type = "") => ({ name, size, type });
 

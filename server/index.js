@@ -18,12 +18,14 @@ import { InteractionSession } from "./interaction-session.js";
 import { canReceiveThreadContext } from "./thread-notification-scope.js";
 import { createWorkspaceDirectory, listWorkspaceDirectories } from "./workspace-browser.js";
 import { ProjectFiles } from "./project-files.js";
+import { readRuntimeApps, publicRuntimeApps } from "./runtime-apps.js";
 import { serveProjectFiles } from "./project-files-http.js";
 import { DownloadTickets } from "./download-tickets.js";
 import { pdfAsset, pdfAssetRoot } from "./pdf-assets.js";
 import { nativeRecordedChanges } from "./project-file-discovery.js";
 import { ReadRequestCoalescer } from "./read-request-coalescer.js";
-import { CloudflareAccessAuthenticator, readCloudflareAccessConfig } from "./cloudflare-access.js";
+import { AccessVerifierUnavailableError, CloudflareAccessAuthenticator, readCloudflareAccessConfig } from "./cloudflare-access.js";
+import { createRemoteBridgeHttp } from "./remote-bridge-http.js";
 import { ChatAttachments } from "./chat-attachments.js";
 import { serveChatAttachments } from "./chat-attachments-http.js";
 import { expandChatAttachmentInput } from "./chat-attachment-input.js";
@@ -60,6 +62,17 @@ const usesEnvironmentTokens = Boolean(
 let tokenScopes = createTokenScopes();
 let defaultTokenScope = tokenScopes.values().next().value;
 let tokenStoreModifiedMs = currentTokenStoreModifiedMs();
+let remoteHttp=null;
+try {
+  remoteHttp=createRemoteBridgeHttp({dataDir,accessConfig:cloudflareAccessConfig,authenticator:cloudflareAccessAuthenticator,
+    resolveActiveScope:()=>{
+      refreshTokenScopesIfChanged();
+      const id=String(cloudflareAccessConfig?.tokenScopeId||"");
+      return id?Array.from(tokenScopes.values()).find(scope=>scope.id===id):defaultTokenScope;
+    },
+    onEvent:entry=>console.info("[remote]",JSON.stringify(entry))
+  });
+} catch { console.warn("[remote] Optional remote deployment is unavailable."); }
 const usageTracker = new UsageTracker(dataDir);
 const inlineImages = new Map();
 const inlineImageLimit = 80;
@@ -406,6 +419,15 @@ async function requestWithAttachments(ws,method,params) {
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host}`);
+    if(remoteHttp&&await remoteHttp.serve(req,res,url))return;
+    if(url.pathname==="/api/workbench/apps") {
+      if(req.method!=="GET"){res.writeHead(405);res.end();return;}
+      const scope=await resolveRequestScope(req,url);
+      if(!scope){res.writeHead(401,{"Cache-Control":"no-store"});res.end();return;}
+      res.setHeader("Cache-Control","private, no-store");res.setHeader("X-Content-Type-Options","nosniff");
+      const apps=publicRuntimeApps(readRuntimeApps(dataDir),scope),remote=remoteHttp?.publicConfigFor(scope);
+      sendJson(res,{...apps,...(remote?{remote}:{})});return;
+    }
     if (await serveChatAttachments(req,res,url,{store:chatAttachments,resolveContext:resolveAttachmentHttpContext})) return;
     if (await serveNativeActions(req,res,url,{service:nativeActions,resolveScope:resolveRequestScope})) return;
     if (await serveProjectWrites(req,res,url,{writes:projectWrites,resolveScope:resolveRequestScope})) return;
@@ -615,10 +637,13 @@ const server = createServer(async (req, res) => {
     });
     createReadStream(filePath).pipe(res);
   } catch (error) {
-    res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
-    res.end(JSON.stringify({ error: error.message }));
+    if(res.headersSent||res.destroyed)return;
+    const unavailable=error instanceof AccessVerifierUnavailableError;
+    res.writeHead(unavailable?503:500, { "content-type": "application/json; charset=utf-8",...(unavailable?{"cache-control":"no-store","retry-after":"3"}:{}) });
+    res.end(JSON.stringify(unavailable?{code:"ACCESS_VERIFIER_UNAVAILABLE"}:{error:error.message}));
   }
 });
+server.on("close",()=>remoteHttp?.dispose());
 
 const wss = new WebSocketServer({
   noServer: true,
@@ -646,7 +671,8 @@ async function handleWebSocketUpgrade(req, socket, head) {
   let scope = null;
   try {
     scope = await resolveRequestScope(req, url);
-  } catch {
+  } catch(error) {
+    if(error instanceof AccessVerifierUnavailableError){socket.end("HTTP/1.1 503 Service Unavailable\r\nRetry-After: 3\r\nConnection: close\r\n\r\n");return;}
     scope = null;
   }
   if (url.pathname !== "/ws" || !scope) {
@@ -676,6 +702,8 @@ async function handleWebSocketUpgrade(req, socket, head) {
 }
 
 wss.on("connection", (ws) => {
+  const connectedAt=performance.now();let heartbeatCount=0;
+  ws.on('close',code=>console.info('[codex-webui:transport]',{event:'socket-close',code,elapsedMs:Math.round(performance.now()-connectedAt),heartbeatCount,bufferedBytes:Math.max(0,Number(ws.bufferedAmount)||0)}));
   ws.transportAlive=true;ws.on("pong",()=>{ws.transportAlive=true;});
   ws.on("error",error=>{console.warn("[codex-webui:ws]",{event:"client-transport-error",code:/^[A-Z0-9_]{1,64}$/.test(error.code||"")?error.code:"WS_ERROR"});});
   ws.on("message", async (data) => {
@@ -706,7 +734,7 @@ wss.on("connection", (ws) => {
         : activeScope;
       if(message.type==="webui-ping"){
         if(typeof message.nonce!=="string"||!/^[A-Za-z0-9_.-]{1,64}$/.test(message.nonce)){ws.close(4002,"Invalid heartbeat");return;}
-        ws.sendJson({type:"webui-pong",nonce:message.nonce});return;
+        heartbeatCount++;ws.sendJson({type:"webui-pong",nonce:message.nonce});return;
       }
       if (message.type === "rpc") {
         const requestParams = bridgeMode === "desktop"
@@ -1040,7 +1068,8 @@ async function resolveRequestScope(req, url) {
   try {
     identity = await cloudflareAccessAuthenticator.authenticateRequest(req);
   } catch (error) {
-    console.warn(`[cloudflare-access] Authentication failed: ${error?.message || "unknown error"}`);
+    if(error instanceof AccessVerifierUnavailableError)throw error;
+    console.warn("[cloudflare-access] Authentication rejected.");
     return null;
   }
   if (!identity) {

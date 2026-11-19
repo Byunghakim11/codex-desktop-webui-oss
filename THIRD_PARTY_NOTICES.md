@@ -41,11 +41,13 @@ Project source is MIT licensed. Third-party dependencies retain their own licens
 | `p-try` | 2.2.0 | MIT |
 | `path-exists` | 4.0.0 | MIT |
 | `pdfjs-dist` | 6.5.438 | Apache-2.0 |
+| `pend` | 1.2.0 | MIT |
 | `pngjs` | 5.0.0 | MIT |
 | `punycode.js` | 2.3.1 | MIT |
 | `qrcode` | 1.5.4 | MIT |
 | `require-directory` | 2.1.1 | MIT |
 | `require-main-filename` | 2.0.0 | ISC |
+| `saxes` | 6.0.0 | ISC |
 | `set-blocking` | 2.0.0 | ISC |
 | `string-width` | 4.2.3 | MIT |
 | `strip-ansi` | 6.0.1 | MIT |
@@ -53,9 +55,11 @@ Project source is MIT licensed. Third-party dependencies retain their own licens
 | `which-module` | 2.0.1 | ISC |
 | `wrap-ansi` | 6.2.0 | MIT |
 | `ws` | 8.21.1 | MIT |
+| `xmlchars` | 2.2.0 | MIT |
 | `y18n` | 4.0.3 | ISC |
 | `yargs` | 15.4.1 | MIT |
 | `yargs-parser` | 18.1.3 | ISC |
+| `yauzl` | 3.4.0 | MIT |
 
 PDF.js (pdfjs-dist) is Apache-2.0 licensed. Its license is not replaced by this repository MIT license. Optional native canvas packages and other dependencies retain the notices bundled with each package.
 

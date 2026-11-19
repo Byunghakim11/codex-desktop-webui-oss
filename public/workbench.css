@@ -1,0 +1,210 @@
+/* Workbench + MMC dock chrome. Scoped to the classes the two modules create and
+   reusing the existing design tokens from styles.css. No icons, no new colours,
+   no layout movement at runtime: state lives in data attributes only. */
+
+.workbench {
+  display: grid;
+  grid-template-rows: auto minmax(0, var(--workbench-upper-row, 1fr)) 12px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.files-workbench { flex: 1; min-height: 0; }
+.files-workbench-upper { display: flex; flex-direction: column; }
+.files-workbench-upper > .files-preview { flex: 1; min-height: 0; max-height: none; overflow: auto; }
+.files-workbench-upper[data-workbench-upper-mode="tree"] > .files-preview,
+.files-workbench-upper[data-workbench-upper-mode="tree"] > .file-editor-host { display: none; }
+.files-workbench-upper[data-workbench-upper-mode="preview"] > .files-tree,
+.files-workbench-upper[data-workbench-upper-mode="preview"] > .files-controls,
+.files-workbench-upper[data-workbench-upper-mode="preview"] > .files-uploads { display: none; }
+.workbench[data-workbench-mmc="false"] { grid-template-rows: auto minmax(0, 1fr) 0 auto; }
+.workbench[data-workbench-mmc="false"] .mmc-dock-viewer { display: none; }
+.workbench[data-workbench-mmc="false"] .mmc-dock-status { display: none; }
+.files-workbench-lower { min-height: 0; }
+.workbook-preview { min-width: 0; overflow: auto; font-size: 12px; }
+.workbook-preview table { border-collapse: collapse; table-layout: fixed; width: max-content; min-width: 100%; }
+.workbook-preview th,.workbook-preview td { border: 1px solid var(--line); padding: 5px 8px; min-width: 76px; max-width: 220px; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.workbook-preview th { position: sticky; top: 0; background: var(--soft-panel); z-index: 1; }
+.workbook-preview [aria-selected="true"] { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: -1px; }
+.workbook-preview button,.workbook-preview input,.workbook-preview select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+.workbook-preview button { cursor: pointer; }
+.workbook-preview button:disabled { cursor: default; opacity: .5; }
+.workbook-preview input[type="number"] { width: 6em; }
+.workbook-toolbar,.workbook-paging,.workbook-selection { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; }
+.workbook-grid-wrap { max-width: 100%; overflow: auto; max-height: 60dvh; }
+.workbook-detail,.workbook-status,.workbook-warnings { padding: 6px 8px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.workbook-surface { max-width: 100%; max-height: 55dvh; overflow: auto; }
+.workbook-details { padding: 6px 8px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.files-workbench-upper[data-workbench-upper-mode="tree"] > .files-tree { flex: 1; }
+
+.workbench[data-workbench-lower="collapsed"] {
+  grid-template-rows: auto minmax(0, 1fr) 0 auto;
+}
+
+.workbench-splitter {
+  grid-row: 3;
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  cursor: row-resize;
+  touch-action: none;
+  user-select: none;
+  border-block: 1px solid var(--line);
+  background: var(--soft-panel);
+}
+.workbench-splitter::after { content: ""; width: 44px; height: 3px; border-radius: 2px; background: var(--muted); }
+.workbench-splitter::before { content: ""; position: absolute; inset: -6px 0; }
+.workbench-splitter[hidden] { display: none; }
+.workbench-splitter:hover, .workbench-splitter:focus-visible { background: var(--accent-soft); outline: 2px solid var(--accent); outline-offset: -2px; }
+.workbench-resizing { cursor: row-resize; user-select: none; }
+.workbench-resizing .mmc-dock-frame { pointer-events: none; }
+
+.workbench-toolbar {
+  grid-row: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.workbench-button {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 6px 11px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.workbench-button[aria-pressed="true"],
+.workbench-button[aria-expanded="false"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.workbench-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.workbench-upper {
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+
+.workbench-lower {
+  grid-row: 4;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Collapsed lower keeps the toolbar reachable; its content is hidden and the
+   upper pane takes the freed track. The toggle button stays in the toolbar. */
+.workbench[data-workbench-lower="collapsed"] .workbench-lower {
+  display: none;
+}
+
+.mmc-dock {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  background: var(--panel);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+}
+
+.mmc-dock-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.mmc-dock-title {
+  font-size: 13px;
+}
+
+.mmc-dock-status {
+  flex: 1 1 100%;
+  order: 3;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  min-height: 3em;
+  overflow-wrap: anywhere;
+}
+
+.mmc-dock-toggle,
+.mmc-dock-fullscreen,
+.mmc-dock-open,
+.mmc-dock-reconnect {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 5px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.mmc-dock-toggle[aria-pressed="true"],
+.mmc-dock-fullscreen[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.mmc-dock-toggle:disabled,
+.mmc-dock-fullscreen:disabled,
+.mmc-dock-reconnect:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.mmc-dock-toggle:focus-visible,
+.mmc-dock-fullscreen:focus-visible,
+.mmc-dock-open:focus-visible,
+.mmc-dock-reconnect:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.mmc-dock-viewer {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mmc-dock-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--panel);
+}
+
+/* Fullscreen applies to the dock container only. */
+.mmc-dock[data-mmc-fullscreen="true"] {
+  border-left: 0;
+}

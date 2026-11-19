@@ -1,0 +1,238 @@
+--- a/apps/viewer/src/App.tsx
++++ b/apps/viewer/src/App.tsx
+@@ -86,9 +86,11 @@
+ }
+ 
+ const DOWNLOAD_STATUS_LABEL: Record<string, string> = {
++  choosing: '저장 위치 선택 중…',
+   downloading: '받는 중',
+   verifying: '검증 중…',
+-  done: '받기 완료',
++  done: '저장 완료',
++  browser: '브라우저에 다운로드 요청 · Ctrl+J에서 확인',
+   error: '받기 실패',
+ }
+ 
+@@ -591,6 +593,7 @@
+                     <span>원격 PC → 접속 PC</span>
+                   </div>
+                   {(session.fileDownload.status === 'done' ||
++                    session.fileDownload.status === 'browser' ||
+                     session.fileDownload.status === 'error') && (
+                     <button
+                       aria-label="파일 받기 상태 닫기"
+@@ -609,7 +612,9 @@
+                   </span>
+                   <span className="file-transfer-status">
+                     {session.fileDownload.status === 'error'
+-                      ? `받기 실패 (${session.fileDownload.errorCode ?? ''})`
++                      ? session.fileDownload.errorCode === 'SAVE_FAILED'
++                        ? '파일을 저장하지 못했습니다. 다른 위치를 선택해 다시 시도하세요.'
++                        : `받기 실패 (${session.fileDownload.errorCode ?? ''})`
+                       : DOWNLOAD_STATUS_LABEL[session.fileDownload.status]}
+                     {session.fileDownload.status === 'downloading' &&
+                       ` ${Math.round(session.fileDownload.progress * 100)}%`}
+@@ -688,6 +693,7 @@
+                       <button
+                         data-testid={`download-file-${entry.name}`}
+                         disabled={
++                          session.fileDownload?.status === 'choosing' ||
+                           session.fileDownload?.status === 'downloading' ||
+                           session.fileDownload?.status === 'verifying'
+                         }
+--- /dev/null
++++ b/apps/viewer/src/fileDestination.ts
+@@ -0,0 +1,49 @@
++interface DownloadWritable {
++  write(data: Uint8Array<ArrayBuffer>): Promise<void>
++  close(): Promise<void>
++  abort(): Promise<void>
++}
++
++export interface DownloadDestination {
++  readonly name: string
++  createWritable(): Promise<DownloadWritable>
++}
++
++interface SavePicker {
++  showSaveFilePicker?(options: { suggestedName: string; startIn: 'downloads' }): Promise<DownloadDestination>
++}
++
++export async function chooseFileDestination(
++  name: string,
++  browser: SavePicker = window as Window & SavePicker,
++): Promise<DownloadDestination | null> {
++  if (typeof browser.showSaveFilePicker !== 'function') return null
++  try {
++    return await browser.showSaveFilePicker({ suggestedName: name, startIn: 'downloads' })
++  } catch (error) {
++    if (error instanceof DOMException && ['SecurityError', 'NotAllowedError'].includes(error.name)) {
++      return null
++    }
++    throw error
++  }
++}
++
++export async function writeVerifiedDownload(
++  destination: DownloadDestination,
++  bytes: Uint8Array<ArrayBuffer>,
++  isCurrent: () => boolean,
++): Promise<boolean> {
++  if (!isCurrent()) return false
++  const stream = await destination.createWritable()
++  let committed = false
++  try {
++    if (!isCurrent()) return false
++    await stream.write(bytes)
++    if (!isCurrent()) return false
++    await stream.close()
++    committed = true
++    return true
++  } finally {
++    if (!committed) await stream.abort().catch(() => {})
++  }
++}
+--- a/apps/viewer/src/useRemoteSession.ts
++++ b/apps/viewer/src/useRemoteSession.ts
+@@ -16,6 +16,7 @@
+ import { useEffect, useRef, useState } from 'react'
+ 
+ import { FILE_MAX_BYTES, sha256Hex, streamFileChunks } from './fileUpload'
++import { chooseFileDestination, writeVerifiedDownload, type DownloadDestination } from './fileDestination'
+ import { FileFlow } from './fileFlow'
+ import type { BulkTransferContext } from './bulkTransfer'
+ import { CONTROL_BUFFER_HIGH, CONTROL_BUFFER_LIMIT, PendingPointerMove } from './controlBackpressure'
+@@ -185,7 +186,7 @@
+   readonly size: number
+ }
+ 
+-export type FileDownloadStatus = 'downloading' | 'verifying' | 'done' | 'error'
++export type FileDownloadStatus = 'choosing' | 'downloading' | 'verifying' | 'done' | 'browser' | 'error'
+ 
+ export interface FileDownloadState {
+   readonly errorCode: string | null
+@@ -199,6 +200,7 @@
+   finishing: boolean
+   readonly transferId: string
+   readonly name: string
++  readonly destination: DownloadDestination | null
+   size: number
+   received: number
+   lastPercent: number
+@@ -388,6 +390,7 @@
+   }
+   const fileUpload = useRef<FileUpload | null>(null)
+   const fileDownload = useRef<FileDownload | null>(null)
++  const choosingDownload = useRef(false)
+   const clipboardImageUpload = useRef<ClipboardImageUpload | null>(null)
+   const incomingClipboardImage = useRef<IncomingClipboardImage | null>(null)
+   const signalingSequence = useRef(0)
+@@ -1639,13 +1642,23 @@
+       failWith('DIGEST_MISMATCH')
+       return
+     }
+-    triggerBrowserDownload(download.name, merged)
++    try {
++      if (download.destination) {
++        if (!(await writeVerifiedDownload(download.destination, merged, valid))) return
++      } else {
++        triggerBrowserDownload(download.name, merged)
++      }
++    } catch {
++      failWith('SAVE_FAILED')
++      return
++    }
++    if (!valid()) return
+     fileDownload.current = null
+     setFileDownloadState({
+       errorCode: null,
+-      fileName: download.name,
++      fileName: download.destination?.name || download.name,
+       progress: 1,
+-      status: 'done',
++      status: download.destination ? 'done' : 'browser',
+     })
+   }
+ 
+@@ -1664,8 +1677,25 @@
+     sendFileMessage('file.list-request', {})
+   }
+ 
+-  function downloadFile(name: string): void {
+-    if (fileDownload.current || fileChannel.current?.readyState !== 'open') {
++  async function downloadFile(name: string): Promise<void> {
++    const channel = fileChannel.current
++    if (choosingDownload.current || fileDownload.current || channel?.readyState !== 'open') return
++    choosingDownload.current = true
++    setFileDownloadState({ errorCode: null, fileName: name, progress: 0, status: 'choosing' })
++    let destination: DownloadDestination | null
++    try {
++      destination = await chooseFileDestination(name)
++    } catch (error) {
++      const cancelled = error instanceof DOMException && error.name === 'AbortError'
++      setFileDownloadState(cancelled ? null : {
++        errorCode: 'SAVE_FAILED', fileName: name, progress: 0, status: 'error',
++      })
++      return
++    } finally {
++      choosingDownload.current = false
++    }
++    if (fileChannel.current !== channel || channel.readyState !== 'open') {
++      setFileDownloadState({ errorCode: 'DISCONNECTED', fileName: name, progress: 0, status: 'error' })
+       return
+     }
+     const download: FileDownload = {
+@@ -1674,6 +1704,7 @@
+       chunks: [],
+       lastPercent: -1,
+       name,
++      destination,
+       received: 0,
+       size: 0,
+       transferId: newTransferId(),
+--- /dev/null
++++ b/apps/viewer/test/fileDestination.test.ts
+@@ -0,0 +1,43 @@
++import { describe, expect, it, vi } from 'vitest'
++
++const loadDestination = () => import('../src/fileDestination')
++
++describe('MMC download destination', () => {
++  it('opens the save dialog with the original file name and keeps the selected handle', async () => {
++    const { chooseFileDestination } = await loadDestination()
++    const handle = { name: 'saved.zip', createWritable: vi.fn() }
++    const picker = vi.fn(async () => handle)
++    expect(await chooseFileDestination('example.zip', { showSaveFilePicker: picker })).toBe(handle)
++    expect(picker).toHaveBeenCalledWith({ suggestedName: 'example.zip', startIn: 'downloads' })
++  })
++
++  it('falls back for missing or blocked picker support but does not fall back on cancel', async () => {
++    const { chooseFileDestination } = await loadDestination()
++    expect(await chooseFileDestination('example.zip', {})).toBeNull()
++    for (const name of ['SecurityError', 'NotAllowedError']) {
++      const picker = vi.fn(async () => { throw new DOMException('blocked', name) })
++      expect(await chooseFileDestination('example.zip', { showSaveFilePicker: picker })).toBeNull()
++    }
++    const cancel = new DOMException('cancelled', 'AbortError')
++    const picker = vi.fn(async () => { throw cancel })
++    await expect(chooseFileDestination('example.zip', { showSaveFilePicker: picker })).rejects.toBe(cancel)
++  })
++
++  it('commits received bytes only when the transfer still owns the destination', async () => {
++    const { writeVerifiedDownload } = await loadDestination()
++    const bytes = new Uint8Array([1, 2, 3])
++    const close = vi.fn(async () => {})
++    const abort = vi.fn(async () => {})
++    let current = true
++    const write = vi.fn(async () => { current = false })
++    const handle = { name: 'saved.zip', createWritable: async () => ({ write, close, abort }) }
++    expect(await writeVerifiedDownload(handle, bytes, () => current)).toBe(false)
++    expect(write).toHaveBeenCalledWith(bytes)
++    expect(abort).toHaveBeenCalledOnce()
++    expect(close).not.toHaveBeenCalled()
++    current = true
++    write.mockImplementation(async () => {})
++    expect(await writeVerifiedDownload(handle, bytes, () => current)).toBe(true)
++    expect(close).toHaveBeenCalledOnce()
++  })
++})

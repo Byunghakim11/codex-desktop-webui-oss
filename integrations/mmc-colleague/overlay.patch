@@ -1,0 +1,2918 @@
+diff --git a/apps/host-agent/pyproject.toml b/apps/host-agent/pyproject.toml
+new file mode 100644
+index 0000000..c45b592
+--- /dev/null
++++ b/apps/host-agent/pyproject.toml
+@@ -0,0 +1,36 @@
++[build-system]
++requires = ["setuptools==80.9.0", "wheel==0.45.1"]
++build-backend = "setuptools.build_meta"
++
++[project]
++name = "mirror-host-agent"
++version = "0.1.0+colleague.20261117"
++description = "Private Windows WebRTC host agent candidate"
++requires-python = ">=3.12,<3.13"
++license = "Apache-2.0"
++license-files = ["src/mirror_host_agent/LICENSE", "src/mirror_host_agent/NOTICE"]
++dependencies = [
++    "aioice==0.10.2",
++    "aiortc==1.15.0",
++    "av==16.1.0",
++    "numpy==2.5.0",
++    "Pillow==12.3.0",
++    "websockets==15.0.1",
++    "dxcam==0.3.0; sys_platform == 'win32'",
++    "pystray==0.19.5; sys_platform == 'win32'",
++]
++
++[project.scripts]
++mirror-host-agent = "mirror_host_agent.__main__:main"
++
++[tool.setuptools]
++package-dir = {"" = "src"}
++include-package-data = false
++
++[tool.setuptools.packages.find]
++where = ["src"]
++include = ["mirror_host_agent", "mirror_host_agent.*"]
++namespaces = false
++
++[tool.setuptools.package-data]
++mirror_host_agent = ["LICENSE", "NOTICE"]
+diff --git a/apps/host-agent/requirements-build-win-py312.lock b/apps/host-agent/requirements-build-win-py312.lock
+new file mode 100644
+index 0000000..e07e0d9
+--- /dev/null
++++ b/apps/host-agent/requirements-build-win-py312.lock
+@@ -0,0 +1,4 @@
++# Windows AMD64 / CPython 3.12.10; binary wheels only.
++# Install using --no-index --only-binary=:all: --require-hashes --find-links <wheelhouse>.
++setuptools==80.9.0 --hash=sha256:062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922
++wheel==0.45.1 --hash=sha256:708e7481cc80179af0e556bbf0cc00b8444c7321e2700b8d8580231d13017248
+diff --git a/apps/host-agent/requirements-test-win-py312.lock b/apps/host-agent/requirements-test-win-py312.lock
+new file mode 100644
+index 0000000..5aa0940
+--- /dev/null
++++ b/apps/host-agent/requirements-test-win-py312.lock
+@@ -0,0 +1,6 @@
++# Windows AMD64 / CPython 3.12.10; binary wheels only.
++# Install using --no-index --only-binary=:all: --require-hashes --find-links <wheelhouse>.
++# Tests use stdlib unittest; build tooling is included for reproducible verification.
++-r requirements-win-py312.lock
++-r requirements-build-win-py312.lock
++pip==25.0.1 --hash=sha256:c46efd13b6aa8279f33f2864459c8ce587ea6a1a59ee20de055868d8f7688f7f
+diff --git a/apps/host-agent/requirements-win-py312.lock b/apps/host-agent/requirements-win-py312.lock
+new file mode 100644
+index 0000000..27da1f2
+--- /dev/null
++++ b/apps/host-agent/requirements-win-py312.lock
+@@ -0,0 +1,23 @@
++# Windows AMD64 / CPython 3.12.10; binary wheels only.
++# Install using --no-index --only-binary=:all: --require-hashes --find-links <wheelhouse>.
++aioice==0.10.2 --hash=sha256:14911c15ab12d096dd14d372ebb4aecbb7420b52c9b76fdfcf54375dec17fcbf
++aiortc==1.15.0 --hash=sha256:4e1e54bff31a9c2cb654c7b7edc068085a7df53365e5df24a5cb24168e3f95f7
++av==16.1.0 --hash=sha256:f49243b1d27c91cd8c66fdba90a674e344eb8eb917264f36117bf2b6879118fd
++cffi==2.1.1 --hash=sha256:f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a
++comtypes==1.5.0 --hash=sha256:c648ed3b243b1eb3b7cb893a873d1b35104ca1c8922061f4b1efafeb255bacb5
++cryptography==50.0.2 --hash=sha256:7afa5a6602a9f29af1f3a2965f831bae7c9d5d597b7cbb716d41ab3b7d89879c
++dnspython==2.9.2 --hash=sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8
++dxcam==0.3.0 --hash=sha256:ab75b16529b8bd7337dfcb663525c338233a24b4c5b76193ced82a70e16edf49
++google-crc32c==1.9.0 --hash=sha256:fb63a8d7fa2e95dcff1ca16af2f4d88b526fa5ff72d1696285884ac2d49b6963
++ifaddr==0.2.0 --hash=sha256:085e0305cfe6f16ab12d72e2024030f5d52674afad6911bb1eee207177b8a748
++mirror-host-agent==0.1.0+colleague.20261117 --hash=sha256:3e3190724994545b726cd06c03096c7051dca30ad27467efebcdfbe1ecc75c9e
++numpy==2.5.0 --hash=sha256:6f2d6873e2940c860a309d21e25b1e69af6aaffdd80aa056b04c16380db1c4f2
++pillow==12.3.0 --hash=sha256:a2b55dd6b2a4c4b7d87ffa56bdb33fdc5fdb9a462173861a7bc097f17d91cb09
++pycparser==3.12 --hash=sha256:a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e
++pyee==16.1.0 --hash=sha256:45aaa35313906a780c539bd640ffba106d86dd63d3fd46b76d718bd611682995
++pylibsrtp==1.0.0 --hash=sha256:8d6527c4a78a39a8d397f8862a8b7cdad4701ee866faf9de4ab8c70be61fd34d
++pyopenssl==26.4.0 --hash=sha256:f0eb0cb2d581d3ad2b9c489468485e7f2ab6727d08401bcf9d824c3caddf3c1c
++pystray==0.19.5 --hash=sha256:a0c2229d02cf87207297c22d86ffc57c86c227517b038c0d3c59df79295ac617
++six==1.17.0 --hash=sha256:4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274
++typing-extensions==4.16.0 --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
++websockets==15.0.1 --hash=sha256:fcd5cf9e305d7b8338754470cf69cf81f420459dbae8a3b40cee57417f4614a7
+diff --git a/apps/host-agent/src/mirror_host_agent/__main__.py b/apps/host-agent/src/mirror_host_agent/__main__.py
+index 2e30c71..ae7cd9f 100644
+--- a/apps/host-agent/src/mirror_host_agent/__main__.py
++++ b/apps/host-agent/src/mirror_host_agent/__main__.py
+@@ -69,7 +69,7 @@ MAX_SIGNALING_BYTES = 256 * 1024
+ # and key events are two orders of magnitude smaller and their handlers cap
+ # individual fields, so this headroom does not loosen their validation.
+ MAX_CONTROL_BYTES = 72 * 1024
+-DEFAULT_VIDEO_PROFILE = "balanced"
++DEFAULT_VIDEO_PROFILE = "high"
+ CONTROL_WATCHDOG_INTERVAL_SECONDS = 1.0
+ CONTROL_GRANT_TTL_MS = 60 * 60 * 1000
+ # The viewer sends an authenticated control heartbeat every second. aiortc can
+diff --git a/apps/host-agent/src/mirror_host_agent/video.py b/apps/host-agent/src/mirror_host_agent/video.py
+index dbdf52f..5b922cd 100644
+--- a/apps/host-agent/src/mirror_host_agent/video.py
++++ b/apps/host-agent/src/mirror_host_agent/video.py
+@@ -66,13 +66,12 @@ PROFILES: dict[str, VideoProfile] = {
+     PROFILE_BALANCED.name: PROFILE_BALANCED,
+     PROFILE_HIGH.name: PROFILE_HIGH,
+ }
+-DEFAULT_PROFILE = PROFILE_BALANCED
++DEFAULT_PROFILE = PROFILE_HIGH
+ 
+-# Balanced defaults kept as module constants for callers/tests that reference the
+-# canonical M1 output size directly.
+-OUTPUT_WIDTH = PROFILE_BALANCED.width
+-OUTPUT_HEIGHT = PROFILE_BALANCED.height
+-VIDEO_FPS = PROFILE_BALANCED.fps
++# Generic canvas helpers follow the same default as the track constructors.
++OUTPUT_WIDTH = DEFAULT_PROFILE.width
++OUTPUT_HEIGHT = DEFAULT_PROFILE.height
++VIDEO_FPS = DEFAULT_PROFILE.fps
+ 
+ 
+ def get_profile(name: str) -> VideoProfile:
+@@ -518,8 +517,7 @@ def create_video_track(
+     profile: VideoProfile = DEFAULT_PROFILE,
+ ) -> MediaStreamTrack:
+     """Factory selecting the video source at the given profile. Defaults to
+-    synthetic/balanced so M0 and CI are unaffected; ``desktop`` requires the
+-    ``capture`` extra (dxcam) on Windows.
++    synthetic/high; ``desktop`` requires dxcam on Windows.
+     """
+     normalized = source.strip().lower()
+     if normalized == DESKTOP_SOURCE:
+diff --git a/apps/host-agent/tests/test_agent.py b/apps/host-agent/tests/test_agent.py
+index b5c1490..098f5ec 100644
+--- a/apps/host-agent/tests/test_agent.py
++++ b/apps/host-agent/tests/test_agent.py
+@@ -18,11 +18,12 @@ from mirror_host_agent.__main__ import (
+ )
+ from mirror_host_agent.h264_encoder import TunedH264Encoder
+ from mirror_host_agent.input_control import FakeInputSink, InputController
++from mirror_host_agent.video import PROFILE_BALANCED
+ 
+ 
+ class SyntheticVideoTrackTests(unittest.TestCase):
+     def test_creates_a_balanced_900p_frame(self) -> None:
+-        track = SyntheticVideoTrack()
++        track = SyntheticVideoTrack(PROFILE_BALANCED)
+ 
+         frame = asyncio.run(track.recv())
+ 
+@@ -44,8 +45,8 @@ class ControlProtocolTests(unittest.TestCase):
+             )
+         )
+ 
+-    def test_agent_defaults_to_the_balanced_video_profile(self) -> None:
+-        self.assertEqual(self.agent._video_profile.name, "balanced")
++    def test_agent_defaults_to_the_high_video_profile(self) -> None:
++        self.assertEqual(self.agent._video_profile.name, "high")
+ 
+     def test_echoes_a_strict_ping_as_pong(self) -> None:
+         pong = self.agent._create_pong(
+diff --git a/apps/host-agent/tests/test_high_defaults.py b/apps/host-agent/tests/test_high_defaults.py
+new file mode 100644
+index 0000000..b844e86
+--- /dev/null
++++ b/apps/host-agent/tests/test_high_defaults.py
+@@ -0,0 +1,74 @@
++from __future__ import annotations
++
++import asyncio
++import unittest
++
++import numpy as np
++
++from mirror_host_agent.__main__ import AgentConfig, M0Agent
++from mirror_host_agent.video import (
++    DesktopDuplicationTrack,
++    SyntheticVideoTrack,
++    create_video_track,
++    letterbox_rgb,
++)
++
++
++class HighDefaultTests(unittest.TestCase):
++    def test_agent_without_profile_starts_a_high_frame(self) -> None:
++        config = AgentConfig(
++            device_id="device_fixture",
++            heartbeat_stop_after_seconds=None,
++            session_id="session_fixture",
++            ticket="fixture-only",
++            ws_url="ws://127.0.0.1:1/ws",
++        )
++        agent = M0Agent(config)
++        track = create_video_track(config.video_source, agent._video_profile)
++        try:
++            frame = asyncio.run(track.recv())
++            self.assertEqual((frame.width, frame.height), (1920, 1080))
++            self.assertEqual(agent._video_profile.fps, 20)
++        finally:
++            track.stop()
++
++    def test_generic_synthetic_defaults_emit_high_frames(self) -> None:
++        for factory in (SyntheticVideoTrack, create_video_track):
++            with self.subTest(factory=factory.__name__):
++                track = factory()
++                try:
++                    frame = asyncio.run(track.recv())
++                    self.assertEqual((frame.width, frame.height), (1920, 1080))
++                finally:
++                    track.stop()
++
++    def test_default_desktop_missing_capture_uses_high_canvas(self) -> None:
++        track = DesktopDuplicationTrack()
++        track._grab_rgb = lambda: None
++        try:
++            frame = asyncio.run(track.recv())
++            self.assertEqual((frame.width, frame.height), (1920, 1080))
++        finally:
++            track.stop()
++
++    def test_generic_letterbox_defaults_use_high_canvas(self) -> None:
++        frame = letterbox_rgb(np.full((9, 16, 3), 127, dtype=np.uint8))
++        self.assertEqual(frame.shape, (1080, 1920, 3))
++
++    def test_explicit_balanced_config_remains_supported(self) -> None:
++        config = AgentConfig(
++            device_id="device_fixture",
++            heartbeat_stop_after_seconds=None,
++            session_id="session_fixture",
++            ticket="fixture-only",
++            ws_url="ws://127.0.0.1:1/ws",
++            video_profile="balanced",
++        )
++        agent = M0Agent(config)
++        track = create_video_track(config.video_source, agent._video_profile)
++        try:
++            frame = asyncio.run(track.recv())
++            self.assertEqual((frame.width, frame.height), (1600, 900))
++            self.assertEqual(agent._video_profile.fps, 15)
++        finally:
++            track.stop()
+diff --git a/apps/host-agent/tests/test_packaging.py b/apps/host-agent/tests/test_packaging.py
+new file mode 100644
+index 0000000..6f43f57
+--- /dev/null
++++ b/apps/host-agent/tests/test_packaging.py
+@@ -0,0 +1,26 @@
++from __future__ import annotations
++
++from importlib import metadata, resources
++import unittest
++
++
++class PackagingTests(unittest.TestCase):
++    def test_wheel_exposes_the_existing_module_main_as_console_entrypoint(self) -> None:
++        from mirror_host_agent.__main__ import main
++
++        distribution = metadata.distribution("mirror-host-agent")
++        entrypoints = [
++            entry for entry in distribution.entry_points
++            if entry.group == "console_scripts" and entry.name == "mirror-host-agent"
++        ]
++        self.assertEqual(len(entrypoints), 1)
++        self.assertIs(entrypoints[0].load(), main)
++        self.assertEqual(
++            set(distribution.metadata["Requires-Python"].split(",")),
++            {">=3.12", "<3.13"},
++        )
++
++    def test_wheel_contains_upstream_license_and_notice(self) -> None:
++        package = resources.files("mirror_host_agent")
++        self.assertIn("Apache License", package.joinpath("LICENSE").read_text(encoding="utf-8"))
++        self.assertTrue(package.joinpath("NOTICE").read_text(encoding="utf-8").strip())
+diff --git a/apps/viewer/src/App.tsx b/apps/viewer/src/App.tsx
+index a0ea7e4..96d574c 100644
+--- a/apps/viewer/src/App.tsx
++++ b/apps/viewer/src/App.tsx
+@@ -9,6 +9,7 @@ import { ViewerToolbar } from './ViewerToolbar'
+ import { FullscreenOverlayLayer } from './FullscreenOverlayLayer'
+ import { useInputCapture } from './useInputCapture'
+ import { useRemoteSession } from './useRemoteSession'
++import { isRemoteConnectIntentCurrent, listenForRemoteConnect, publishRemoteSessionState } from './remoteBridge'
+ import {
+   type DisplayMode,
+   formatSessionDuration,
+@@ -110,6 +111,25 @@ export function App() {
+   const videoElement = useRef<HTMLVideoElement>(null)
+   const fileInput = useRef<HTMLInputElement>(null)
+   const session = useRemoteSession()
++  const [frameProof, setFrameProof] = useState<{ stream: MediaStream; generation: number } | null>(null)
++  const latestMedia = useRef({ stream: session.mediaStream, generation: session.mediaGeneration })
++  latestMedia.current = { stream: session.mediaStream, generation: session.mediaGeneration }
++  const hasFirstFrame = frameProof !== null && frameProof.stream === session.mediaStream && frameProof.generation === session.mediaGeneration
++  const [remoteConnectRequested, setRemoteConnectRequested] = useState(false)
++  const parentConnectConsumed = useRef(false)
++  // Register before announcing readiness: the parent may respond synchronously.
++  useEffect(() => listenForRemoteConnect(() => setRemoteConnectRequested(true)), [])
++  useEffect(() => {
++    if (!remoteConnectRequested || parentConnectConsumed.current || !session.canConnect) return
++    parentConnectConsumed.current = true
++    setRemoteConnectRequested(false)
++    if (isRemoteConnectIntentCurrent() && session.connectionState === 'offline' && !session.errorMessage) session.connect()
++  }, [remoteConnectRequested, session.canConnect, session.connectionState, session.errorMessage, session.connect])
++  useEffect(() => {
++    const active = session.connectionState === 'control-active' || session.connectionState === 'view-active'
++    const observed = active && !(session.isTransportReady && hasFirstFrame) ? 'negotiating' : session.connectionState
++    publishRemoteSessionState(observed, Boolean(session.isRecovering), session.errorCode ? { code: session.errorCode } : session.errorMessage)
++  }, [session.connectionState, session.isRecovering, session.errorMessage, session.errorCode, session.isTransportReady, hasFirstFrame])
+   const [displayMode, setDisplayMode] = useState<DisplayMode>('fit')
+   const [isFullscreen, setIsFullscreen] = useState(false)
+   const [fullscreenToolsOpen, setFullscreenToolsOpen] = useState(false)
+@@ -177,13 +197,28 @@ export function App() {
+ 
+   useEffect(() => {
+     const video = videoElement.current
+-    if (!session.mediaStream || !video || !video.requestVideoFrameCallback) {
++    const stream = session.mediaStream
++    const generation = session.mediaGeneration
++    setFrameProof(null)
++    if (!stream || !video) {
+       return
+     }
++    let active = true
++    const isCurrent = () => active && video.srcObject === stream && latestMedia.current.stream === stream && latestMedia.current.generation === generation
++    const proveFrame = () => {
++      if (!isCurrent()) return
++      setFrameProof(previous => previous?.stream === stream && previous.generation === generation ? previous : { stream, generation })
++    }
++    const loaded = () => {
++      if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth > 0 && video.videoHeight > 0) proveFrame()
++    }
++    video.addEventListener('loadeddata', loaded)
+     let frameCount = 0
+     let measuredAt = performance.now()
+     let callbackId = 0
+-    const onFrame: VideoFrameRequestCallback = (now) => {
++    const onFrame: VideoFrameRequestCallback = (now, metadata) => {
++      if (!isCurrent()) return
++      if (metadata.width > 0 && metadata.height > 0 && metadata.presentedFrames > 0) proveFrame()
+       frameCount += 1
+       const elapsed = now - measuredAt
+       if (elapsed >= 1_000) {
+@@ -193,9 +228,13 @@ export function App() {
+       }
+       callbackId = video.requestVideoFrameCallback(onFrame)
+     }
+-    callbackId = video.requestVideoFrameCallback(onFrame)
+-    return () => video.cancelVideoFrameCallback(callbackId)
+-  }, [session.mediaStream])
++    if (video.requestVideoFrameCallback) callbackId = video.requestVideoFrameCallback(onFrame)
++    return () => {
++      active = false
++      video.removeEventListener('loadeddata', loaded)
++      video.cancelVideoFrameCallback?.(callbackId)
++    }
++  }, [session.mediaStream, session.mediaGeneration])
+ 
+   useEffect(() => {
+     const video = videoElement.current
+diff --git a/apps/viewer/src/connectionErrors.ts b/apps/viewer/src/connectionErrors.ts
+index 39a8c68..c1ab0c2 100644
+--- a/apps/viewer/src/connectionErrors.ts
++++ b/apps/viewer/src/connectionErrors.ts
+@@ -4,7 +4,44 @@ export interface ConnectionIssue {
+   readonly retryable: boolean
+ }
+ 
++export type RemoteConnectionFailureStatus = 'auth-required' | 'permission-denied' | 'ticket-error' | 'new-session-required'
++const REMOTE_FAILURES: Readonly<Record<string, RemoteConnectionFailureStatus>> = {
++  ACCESS_REAUTH_REQUIRED: 'auth-required',
++  RESUME_PROOF_INVALID: 'new-session-required',
++  REMOTE_REQUEST_DENIED: 'permission-denied',
++  SESSION_TICKET_FAILED: 'ticket-error',
++  TICKET_SERVICE_UNAVAILABLE: 'ticket-error',
++}
++export function remoteFailureForConnectionIssue(code: string): RemoteConnectionFailureStatus | null {
++  return REMOTE_FAILURES[code] ?? null
++}
++
+ const ISSUES: Record<string, ConnectionIssue> = {
++  RESUME_PROOF_INVALID: {
++    action: '명시적으로 다시 연결하여 새 세션 권한을 받으세요.',
++    message: '기존 연결 증명이 없거나 거절되어 자동 복구를 중지했습니다.',
++    retryable: true,
++  },
++  ACCESS_REAUTH_REQUIRED: {
++    action: '현재 인증 상태를 확인한 뒤 다시 연결하세요.',
++    message: '인증 또는 권한 확인이 필요하여 자동 복구를 중지했습니다.',
++    retryable: true,
++  },
++  REMOTE_REQUEST_DENIED: {
++    action: '현재 WebUI 접속 주소를 확인한 뒤 다시 연결하세요.',
++    message: '원격 요청 주소가 일치하지 않아 자동 복구를 중지했습니다.',
++    retryable: true,
++  },
++  TICKET_SERVICE_UNAVAILABLE: {
++    action: '발급 결과를 확인할 수 없습니다. 명시적으로 다시 연결하세요.',
++    message: '연결 권한 서비스를 사용할 수 없어 자동 발급을 중지했습니다.',
++    retryable: true,
++  },
++  RECOVERY_EXHAUSTED: {
++    action: '네트워크 상태를 확인한 뒤 명시적으로 다시 연결하세요.',
++    message: '자동 복구 횟수 또는 대기 시간을 초과했습니다.',
++    retryable: true,
++  },
+   AGENT_OFFLINE: {
+     action: '집 PC에서 에이전트가 실행 중인지 확인하세요.',
+     message: '집 PC 에이전트가 오프라인입니다.',
+diff --git a/apps/viewer/src/developmentConfig.ts b/apps/viewer/src/developmentConfig.ts
+index d2d4617..592c8d4 100644
+--- a/apps/viewer/src/developmentConfig.ts
++++ b/apps/viewer/src/developmentConfig.ts
+@@ -2,6 +2,7 @@ const HISTORY_KEY = 'mirrorDevelopmentConnection'
+ const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+ 
+ export interface DevelopmentConnectionConfig {
++  readonly permission?: 'view' | 'control'
+   readonly deviceId: string
+   readonly sessionId: string
+   readonly ticket: string
+diff --git a/apps/viewer/src/productionSession.ts b/apps/viewer/src/productionSession.ts
+index 26423f8..d2678d1 100644
+--- a/apps/viewer/src/productionSession.ts
++++ b/apps/viewer/src/productionSession.ts
+@@ -1,131 +1,184 @@
+-/**
+- * Production session bootstrap (M3-03, Pages+Worker topology ADR-020).
+- *
+- * The viewer is served from Cloudflare Pages behind Cloudflare Access. After the
+- * user passes Access (WebAuthn), the browser holds the CF_Authorization cookie
+- * for the Pages origin. The viewer calls the same-origin GET /session/ticket
+- * (a Pages Function) to exchange that Access session for a short-lived signed
+- * session ticket, then connects to the signaling Worker's /ws (a different
+- * origin, VITE_SIGNALING_WS_URL) with the ticket in the URL — Access does not
+- * protect the Worker, and a URL ticket needs no cross-origin cookie.
+- *
+- * Development keeps the URL-param dev-ticket path (developmentConfig.ts); this
+- * module is only used when the page is not served from a local host.
+- */
++/** Session proof and transport bootstrap. Shared frames use only the WebUI broker. */
+ import type { DevelopmentConnectionConfig } from './developmentConfig'
++import { captureRemoteContext, hasRemoteBridgeMetadata, RemoteBridgeError, requestRemoteSessionTicket } from './remoteBridge'
+ 
+-// The connection config shape is shared with development; only the ticket source
+-// and the ws(s):// origin differ.
+ export type ConnectionConfig = DevelopmentConnectionConfig
+-
+-const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
+-
+-interface SessionTicketResponse {
++export interface SessionProof {
+   readonly deviceId: string
+   readonly permission: 'view' | 'control'
+   readonly sessionId: string
+   readonly ticket: string
+ }
+-
+-/** True when the page is not served from a local dev host. */
+-export function isProductionHost(): boolean {
+-  return !LOCAL_HOSTS.has(window.location.hostname)
++type TicketErrorCode = 'RESUME_PROOF_INVALID' | 'ACCESS_REAUTH_REQUIRED' | 'REMOTE_REQUEST_DENIED'
++export class SessionTicketError extends Error {
++  constructor(readonly code: TicketErrorCode, readonly status?: number) {
++    super(status === undefined ? code : `${code} (${status})`)
++    this.name = 'SessionTicketError'
++  }
+ }
+-
+-function isSessionTicketResponse(value: unknown): value is SessionTicketResponse {
+-  if (!value || typeof value !== 'object') {
+-    return false
++/** The outcome may be unknown: callers must not replay ticket issuance automatically. */
++export class SessionTicketAvailabilityError extends Error {
++  constructor(readonly status?: number) {
++    super(status === undefined ? 'session ticket unavailable or malformed' : `session ticket unavailable (${status})`)
++    this.name = 'SessionTicketAvailabilityError'
+   }
+-  const candidate = value as Record<string, unknown>
+-  return (
+-    typeof candidate.deviceId === 'string' &&
+-    candidate.deviceId.length > 0 &&
+-    (candidate.permission === 'view' || candidate.permission === 'control') &&
+-    typeof candidate.sessionId === 'string' &&
+-    candidate.sessionId.length > 0 &&
+-    typeof candidate.ticket === 'string' &&
+-    candidate.ticket.length > 0
+-  )
+ }
++const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
++const REQUEST_TIMEOUT_MS = 10_000
+ 
+-function signalingBaseUrl(): string {
+-  const wsUrl = signalingWebSocketUrl()
+-  return wsUrl
+-    .replace(/^wss:/, 'https:')
+-    .replace(/^ws:/, 'http:')
+-    .replace(/\/ws$/, '')
++export function isSharedSession(): boolean {
++  return hasRemoteBridgeMetadata() || /^\/_remote(?:\/|$)/u.test(window.location.pathname)
+ }
+-
+-/**
+- * Fetch TURN ICE servers from the signaling Worker's /turn (authenticated with
+- * the session ticket). Returns [] on any failure so the caller falls back to the
+- * built-in STUN server rather than failing to connect.
+- */
+-async function fetchIceServers(ticket: string): Promise<readonly RTCIceServer[]> {
+-  try {
+-    const url = new URL('/turn', signalingBaseUrl())
+-    url.searchParams.set('ticket', ticket)
+-    const response = await fetch(url, { headers: { accept: 'application/json' } })
+-    if (!response.ok) {
+-      return []
+-    }
+-    const payload = (await response.json()) as { iceServers?: RTCIceServer[] }
+-    return Array.isArray(payload.iceServers) ? payload.iceServers : []
+-  } catch {
+-    return []
+-  }
++export function isProductionHost(): boolean {
++  return isSharedSession() || !LOCAL_HOSTS.has(window.location.hostname)
++}
++function isSessionProof(value: unknown): value is SessionProof {
++  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
++  const candidate = value as Record<string, unknown>
++  return typeof candidate.deviceId === 'string' && candidate.deviceId.length > 0 &&
++    (candidate.permission === 'view' || candidate.permission === 'control') &&
++    typeof candidate.sessionId === 'string' && candidate.sessionId.length > 0 &&
++    typeof candidate.ticket === 'string' && candidate.ticket.length > 0
+ }
+-
+ function signalingWebSocketUrl(): string {
+-  // Production deployments must provide their own signaling Worker URL.
+   const configured = import.meta.env.VITE_SIGNALING_WS_URL
+   if (typeof configured === 'string' && configured.length > 0) {
++    const url = new URL(configured)
++    if (!['ws:', 'wss:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('Invalid signaling configuration')
+     return configured
+   }
+-  if (!LOCAL_HOSTS.has(window.location.hostname)) {
+-    throw new Error('VITE_SIGNALING_WS_URL is required for production')
++  if (isSharedSession() || !LOCAL_HOSTS.has(window.location.hostname)) throw new Error('VITE_SIGNALING_WS_URL is required for production')
++  return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`
++}
++/** Bound even a fetch implementation which ignores AbortSignal. */
++async function bounded<T>(work: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
++  signal?.throwIfAborted()
++  const abort = new AbortController()
++  const cancel = () => abort.abort(signal?.reason)
++  signal?.addEventListener('abort', cancel, { once: true })
++  const deadline = performance.now() + REQUEST_TIMEOUT_MS
++  const timeout = window.setTimeout(() => abort.abort(new SessionTicketAvailabilityError(504)), REQUEST_TIMEOUT_MS)
++  let onAbort: (() => void) | undefined
++  try {
++    const cancelled = new Promise<never>((_, reject) => {
++      onAbort = () => reject(abort.signal.reason)
++      abort.signal.addEventListener('abort', onAbort, { once: true })
++    })
++    const result = await Promise.race([work(abort.signal), cancelled])
++    abort.signal.throwIfAborted()
++    if (performance.now() >= deadline) throw new SessionTicketAvailabilityError(504)
++    return result
++  } finally {
++    window.clearTimeout(timeout)
++    signal?.removeEventListener('abort', cancel)
++    if (onAbort) abort.signal.removeEventListener('abort', onAbort)
+   }
+-  const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+-  return `${wsProtocol}//${window.location.host}/ws`
+ }
+-
+-/**
+- * Exchange the current Access session for a fresh signed session ticket and
+- * return a connection config. Throws when the endpoint is unreachable, the
+- * Access session is gone (401/403), or the payload is malformed — the caller
+- * surfaces this as SESSION_TICKET_FAILED.
+- */
+-export async function requestSessionConfig(
+-  permission: 'view' | 'control',
+-  resumeSessionId?: string,
+-): Promise<ConnectionConfig> {
+-  const webSocketUrl = signalingWebSocketUrl()
+-  const url = new URL('/session/ticket', window.location.origin)
+-  url.searchParams.set('permission', permission)
+-  if (resumeSessionId) {
+-    url.searchParams.set('resumeSessionId', resumeSessionId)
++function mapBridgeError(error: unknown): never {
++  if (error instanceof Error && error.name === 'AbortError') throw error
++  if (error instanceof RemoteBridgeError) {
++    if (error.code === 'REMOTE_REQUEST_DENIED') throw new SessionTicketError('REMOTE_REQUEST_DENIED', error.status)
++    if (error.remoteStatus === 'new-session-required' || error.code === 'REMOTE_CONTEXT_INVALID' || error.code === 'REMOTE_CONTEXT_CLOSED' || error.code === 'REMOTE_REQUEST_INVALID') throw new SessionTicketError('RESUME_PROOF_INVALID', error.status)
++    if (error.remoteStatus === 'auth-required' || error.remoteStatus === 'permission-denied') throw new SessionTicketError('ACCESS_REAUTH_REQUIRED', error.status)
++    throw new SessionTicketAvailabilityError(error.status)
+   }
++  if (error instanceof SessionTicketError || error instanceof SessionTicketAvailabilityError) throw error
++  throw new SessionTicketAvailabilityError()
++}
+ 
+-  const response = await fetch(url, {
+-    // Same origin, but be explicit: the CF_Authorization cookie must be sent.
+-    credentials: 'same-origin',
+-    headers: { accept: 'application/json' },
+-    method: 'GET',
+-  })
+-  if (!response.ok) {
+-    throw new Error(`session ticket request failed: ${response.status}`)
++/** Renew the existing signed ticket in RAM, without a TURN request. */
++export async function requestSessionProof(permission: 'view' | 'control', resumeSessionId?: string, resumeTicket?: string, signal?: AbortSignal): Promise<SessionProof> {
++  signal?.throwIfAborted()
++  if (resumeSessionId !== undefined && !resumeTicket) throw new SessionTicketError('RESUME_PROOF_INVALID')
++  if (resumeSessionId === undefined && resumeTicket !== undefined) throw new SessionTicketError('RESUME_PROOF_INVALID')
++  if (isSharedSession()) {
++    try {
++      const payload = await requestRemoteSessionTicket(permission, resumeSessionId, resumeTicket, signal)
++      signal?.throwIfAborted()
++      if (!isSessionProof(payload)) throw new SessionTicketAvailabilityError()
++      return payload
++    } catch (error) { signal?.throwIfAborted(); mapBridgeError(error) }
+   }
++  return bounded(async abortSignal => {
++    const url = new URL('/session/ticket', window.location.origin)
++    url.searchParams.set('permission', permission)
++    if (resumeSessionId) url.searchParams.set('resumeSessionId', resumeSessionId)
++    const response = await fetch(url, { credentials: 'same-origin', headers: { accept: 'application/json', ...(resumeTicket ? { 'x-mirror-resume-ticket': resumeTicket } : {}) }, method: 'GET', signal: abortSignal, redirect: 'error', cache: 'no-store' })
++    abortSignal.throwIfAborted()
++    if (response.redirected) throw new SessionTicketError('ACCESS_REAUTH_REQUIRED', response.status)
++    if (!response.ok) {
++      if (response.status === 401 || response.status === 403) {
++        let body: unknown
++        try { body = await response.json() } catch { abortSignal.throwIfAborted() }
++        abortSignal.throwIfAborted()
++        const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined
++        throw new SessionTicketError(code === 'RESUME_PROOF_INVALID' || code === 'RESUME_PROOF_REQUIRED' ? 'RESUME_PROOF_INVALID' : 'ACCESS_REAUTH_REQUIRED', response.status)
++      }
++      throw new SessionTicketAvailabilityError(response.status)
++    }
++    const payload: unknown = await response.json()
++    abortSignal.throwIfAborted()
++    if (!isSessionProof(payload) || payload.permission !== permission || (resumeSessionId !== undefined && payload.sessionId !== resumeSessionId)) throw new SessionTicketAvailabilityError()
++    return payload
++  }, signal)
++}
++
++async function fetchIceServers(ticket: string, webSocketUrl: string, signal?: AbortSignal): Promise<readonly RTCIceServer[]> {
++  return bounded(async abortSignal => {
++    try {
++      const url = new URL('/turn', webSocketUrl.replace(/^wss:/u, 'https:').replace(/^ws:/u, 'http:'))
++      url.searchParams.set('ticket', ticket)
++      const response = await fetch(url, { headers: { accept: 'application/json' }, signal: abortSignal, redirect: 'error', cache: 'no-store' })
++      abortSignal.throwIfAborted()
++      if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400) || response.status === 401 || response.status === 403) throw new SessionTicketError('ACCESS_REAUTH_REQUIRED', response.status)
++      if (!response.ok) {
++        if ([500, 502, 503, 504].includes(response.status)) return []
++        throw new SessionTicketAvailabilityError(response.status)
++      }
++      const payload: unknown = await response.json()
++      abortSignal.throwIfAborted()
++      if (!payload || typeof payload !== 'object' || !('iceServers' in payload) ||
++          !Array.isArray(payload.iceServers) || payload.iceServers.length > 32 || !payload.iceServers.every(isIceServer)) throw new SessionTicketAvailabilityError()
++      return payload.iceServers
++    } catch (error) {
++      abortSignal.throwIfAborted()
++      if (error instanceof SessionTicketError || error instanceof SessionTicketAvailabilityError || (error instanceof Error && error.name === 'AbortError')) throw error
++      // redirect:error and unavailable networks are indistinguishable TypeErrors.
++      // Only explicit approved HTTP outage statuses above permit STUN fallback.
++      throw new SessionTicketAvailabilityError()
++    }
++  }, signal)
++}
+ 
+-  const payload: unknown = await response.json()
+-  if (!isSessionTicketResponse(payload)) {
+-    throw new Error('session ticket response was malformed')
++function isIceServer(value: unknown): value is RTCIceServer {
++  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
++  const entry = value as Record<string, unknown>
++  if (Object.keys(entry).some(key => !['urls', 'username', 'credential'].includes(key))) return false
++  const urls = typeof entry.urls === 'string' ? [entry.urls] : entry.urls
++  if (!Array.isArray(urls) || urls.length === 0 || urls.length > 32) return false
++  let needsCredential = false
++  for (const value of urls) {
++    if (typeof value !== 'string' || value.length > 2048) return false
++    const match = /^(stun|stuns|turn|turns):(?:[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?|\[[a-f0-9:.]+\])(?::([0-9]{1,5}))?(?:\?transport=(?:udp|tcp))?$/iu.exec(value)
++    if (!match || (match[2] !== undefined && (Number(match[2]) < 1 || Number(match[2]) > 65535))) return false
++    if (match[1]!.toLowerCase().startsWith('turn')) needsCredential = true
+   }
++  const safeCredential = (value: unknown) => typeof value === 'string' && value.length > 0 && value.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(value)
++  return (entry.username === undefined || safeCredential(entry.username)) &&
++    (entry.credential === undefined || safeCredential(entry.credential)) &&
++    (!needsCredential || (safeCredential(entry.username) && safeCredential(entry.credential)))
++}
+ 
+-  return {
+-    deviceId: payload.deviceId,
+-    iceServers: await fetchIceServers(payload.ticket),
+-    sessionId: payload.sessionId,
+-    ticket: payload.ticket,
+-    webSocketUrl,
++export async function requestSessionConfig(permission: 'view' | 'control', resumeSessionId?: string, resumeTicket?: string, signal?: AbortSignal): Promise<ConnectionConfig> {
++  const webSocketUrl = signalingWebSocketUrl()
++  let assertContext = () => {}
++  if (isSharedSession()) {
++    try { assertContext = captureRemoteContext(signal) } catch (error) { mapBridgeError(error) }
+   }
++  const payload = await requestSessionProof(permission, resumeSessionId, resumeTicket, signal)
++  assertContext()
++  const iceServers = await fetchIceServers(payload.ticket, webSocketUrl, signal)
++  signal?.throwIfAborted()
++  assertContext()
++  return { ...payload, iceServers, webSocketUrl }
+ }
+diff --git a/apps/viewer/src/remoteBridge.ts b/apps/viewer/src/remoteBridge.ts
+new file mode 100644
+index 0000000..d24dddb
+--- /dev/null
++++ b/apps/viewer/src/remoteBridge.ts
+@@ -0,0 +1,337 @@
++/** First-party WebUI transport. Bootstrap capabilities and tickets stay in RAM. */
++import { remoteFailureForConnectionIssue, type RemoteConnectionFailureStatus } from './connectionErrors'
++export type RemoteBridgeStatus = 'connecting' | 'connected' | 'disconnected' | 'auth-required' | 'permission-denied' | 'ticket-error' | 'new-session-required'
++type FailureStatus = RemoteConnectionFailureStatus
++type TransportStatus = 'connecting' | 'connected' | 'disconnected'
++type RemoteErrorCode = 'REMOTE_CONTEXT_INVALID' | 'REMOTE_CONTEXT_CLOSED' | 'REMOTE_AUTH_EXPIRED' | 'REMOTE_REQUEST_DENIED' | 'REMOTE_REQUEST_INVALID' | 'REMOTE_RESPONSE_INVALID' | 'REMOTE_RESPONSE_TOO_LARGE' | 'REMOTE_UNAVAILABLE' | 'REMOTE_BUSY' | 'REMOTE_NEW_SESSION_REQUIRED' | 'RESUME_PROOF_INVALID' | 'RESUME_PROOF_REQUIRED'
++
++export class RemoteBridgeError extends Error {
++  constructor(readonly code: RemoteErrorCode, readonly remoteStatus: FailureStatus = 'ticket-error', readonly status?: number) {
++    // Never include a response body, URL, context or proof in an error.
++    super(status === undefined ? code : `${code} (${status})`)
++    this.name = 'RemoteBridgeError'
++  }
++}
++
++const META_NAMES = ['codex-remote-context', 'codex-remote-csrf', 'codex-remote-generation', 'codex-remote-auth-expires'] as const
++const REQUEST_LIMIT = 4 * 1024
++const RESPONSE_LIMIT = 16 * 1024
++const API_TIMEOUT_MS = 10_000
++interface Metadata {
++  readonly marker: Element
++  readonly context: string
++  readonly csrf: string
++  readonly generation: number
++  readonly authExpiresAt: number
++}
++interface BridgeState {
++  readonly metadata: Metadata
++  readonly pending: Set<AbortController>
++  readonly operations: Set<'ticket' | 'uac'>
++  readonly pagehide: () => void
++  closed: boolean
++  lastFailure: FailureStatus | null
++  observedTransport: TransportStatus | null
++  published: RemoteBridgeStatus | null
++  connectIntentUsed: boolean
++}
++let current: BridgeState | null = null
++
++/** Any bootstrap field selects the protected path, including an invalid set. */
++export function hasRemoteBridgeMetadata(): boolean {
++  return typeof document !== 'undefined' && META_NAMES.some(name => document.querySelector(`meta[name="${name}"]`) !== null)
++}
++
++function readMetadata(): Metadata | null {
++  if (!hasRemoteBridgeMetadata()) return null
++  const nodes = META_NAMES.map(name => document.querySelectorAll(`meta[name="${name}"]`))
++  if (nodes.some(matches => matches.length !== 1)) throw new RemoteBridgeError('REMOTE_CONTEXT_INVALID')
++  const values = nodes.map(matches => matches[0]!.getAttribute('content') ?? '')
++  const [context, csrf, generationText, expiresText] = values as [string, string, string, string]
++  if (!/^[A-Za-z0-9_-]{1,4096}$/u.test(context) || !/^[A-Za-z0-9_-]{1,4096}$/u.test(csrf) ||
++      !/^\d+$/u.test(generationText) || !/^\d+$/u.test(expiresText)) throw new RemoteBridgeError('REMOTE_CONTEXT_INVALID')
++  const generation = Number(generationText)
++  const authExpiresAt = Number(expiresText)
++  if (!Number.isSafeInteger(generation) || generation < 0 || !Number.isSafeInteger(authExpiresAt) || authExpiresAt <= 0) throw new RemoteBridgeError('REMOTE_CONTEXT_INVALID')
++  return { marker: nodes[0]![0]!, context, csrf, generation, authExpiresAt }
++}
++
++function sameMetadata(left: Metadata, right: Metadata | null): boolean {
++  return right !== null && left.marker === right.marker && left.context === right.context && left.csrf === right.csrf &&
++    left.generation === right.generation && left.authExpiresAt === right.authExpiresAt
++}
++
++function state(): BridgeState {
++  const metadata = readMetadata()
++  if (!metadata) throw new RemoteBridgeError('REMOTE_CONTEXT_INVALID')
++  if (current?.metadata.marker === metadata.marker) {
++    if (!sameMetadata(current.metadata, metadata)) throw new RemoteBridgeError('REMOTE_CONTEXT_INVALID')
++    return current
++  }
++  if (current) {
++    for (const abort of current.pending) abort.abort()
++    window.removeEventListener('pagehide', current.pagehide)
++  }
++  const next: BridgeState = { metadata, pending: new Set(), operations: new Set(), closed: false, lastFailure: null, observedTransport: null, published: null, connectIntentUsed: false, pagehide: () => disposeRemoteBridge() }
++  current = next
++  window.addEventListener('pagehide', next.pagehide)
++  return next
++}
++
++function assertCurrent(active: BridgeState, signal: AbortSignal): void {
++  signal.throwIfAborted()
++  let valid = false
++  try { valid = sameMetadata(active.metadata, readMetadata()) } catch { /* invalidated bootstrap */ }
++  if (active.closed || current !== active || !valid) throw new DOMException('Remote operation cancelled', 'AbortError')
++  if (Date.now() >= active.metadata.authExpiresAt) throw new RemoteBridgeError('REMOTE_AUTH_EXPIRED', 'auth-required', 401)
++}
++
++/** Hold the validated frame identity across a separate ticket/TURN bootstrap. */
++export function captureRemoteContext(signal = new AbortController().signal): () => void {
++  const active = state()
++  assertCurrent(active, signal)
++  return () => assertCurrent(active, signal)
++}
++
++/** A queued parent gesture is valid only for the frame that accepted it. */
++export function isRemoteConnectIntentCurrent(): boolean {
++  try {
++    const active = state()
++    assertCurrent(active, new AbortController().signal)
++    return active.connectIntentUsed
++  } catch { return false }
++}
++
++/** The parent transfers its confirmed On gesture to this exact frame once. */
++export function listenForRemoteConnect(connect: () => void): () => void {
++  if (!hasRemoteBridgeMetadata() || window.parent === window) return () => {}
++  let active: BridgeState
++  try { active = state(); assertCurrent(active, new AbortController().signal) } catch { return () => {} }
++  const receive = (event: MessageEvent): void => {
++    if (active.connectIntentUsed || event.source !== window.parent || event.origin !== window.location.origin) return
++    const data: unknown = event.data
++    if (!exact(data, ['type', 'version', 'generation']) || data.type !== 'codex-webui:remote-connect' || data.version !== 1 || data.generation !== active.metadata.generation) return
++    try { assertCurrent(active, new AbortController().signal) } catch { return }
++    active.connectIntentUsed = true
++    connect()
++  }
++  window.addEventListener('message', receive)
++  try { window.parent.postMessage({ type: 'codex-webui:remote-ready', version: 1, generation: active.metadata.generation }, window.location.origin) } catch { /* No parent means no automatic connection. */ }
++  return () => window.removeEventListener('message', receive)
++}
++
++function publish(active: BridgeState, status: RemoteBridgeStatus): void {
++  if (active.closed || current !== active || active.published === status || window.parent === window) return
++  let valid = false
++  try { valid = sameMetadata(active.metadata, readMetadata()) } catch { /* never report malformed generations */ }
++  if (!valid) return
++  try {
++    window.parent.postMessage({ type: 'codex-webui:remote-state', version: 1, generation: active.metadata.generation, status }, window.location.origin)
++    active.published = status
++  } catch { /* parent lifecycle may already have ended */ }
++}
++
++/** Reports peer state, never iframe load or authentication authority. */
++export function publishRemoteSessionState(connectionState: string, recovering: boolean, error: string | { readonly code: string } | null): void {
++  if (!hasRemoteBridgeMetadata()) return
++  try {
++    const active = state()
++    const observed: TransportStatus = recovering ? 'connecting'
++        : connectionState === 'control-active' || connectionState === 'view-active' ? 'connected'
++          : connectionState === 'online' || connectionState === 'reserved' || connectionState === 'negotiating' ? 'connecting' : 'disconnected'
++    active.observedTransport = observed
++    const failure = error && typeof error === 'object' ? remoteFailureForConnectionIssue(error.code) : null
++    publish(active, failure ?? (error && active.lastFailure ? active.lastFailure : observed))
++  } catch { /* an invalid bootstrap grants neither a request nor a message */ }
++}
++
++function headers(active: BridgeState): Record<string, string> {
++  return {
++    accept: 'application/json',
++    'x-codex-remote-context': active.metadata.context,
++    'x-codex-remote-csrf': active.metadata.csrf,
++    'x-codex-remote-generation': String(active.metadata.generation),
++    'x-codex-remote-request': crypto.randomUUID(),
++  }
++}
++
++function cancelBody(response: Response): void {
++  try { void response.body?.cancel().catch(() => {}) } catch { /* best effort */ }
++}
++
++/** A closed frame revokes only its remote context; main WebUI auth is untouched. */
++export function disposeRemoteBridge(): void {
++  const active = current
++  if (!active || active.closed) return
++  active.closed = true
++  window.removeEventListener('pagehide', active.pagehide)
++  for (const abort of active.pending) abort.abort()
++  let valid = false
++  try { valid = sameMetadata(active.metadata, readMetadata()) } catch { /* only close the current bootstrap */ }
++  if (!valid) return
++  try {
++    void fetch(new URL('/_remote/context', window.location.origin), {
++      method: 'DELETE', credentials: 'same-origin', cache: 'no-store', redirect: 'error', keepalive: true,
++      headers: headers(active),
++    }).then(cancelBody).catch(() => {})
++  } catch { /* page teardown must not block on network availability */ }
++}
++
++function abortable<T>(promise: Promise<T>, signal: AbortSignal, onAbort?: () => void): Promise<T> {
++  return new Promise<T>((resolve, reject) => {
++    const abort = () => { signal.removeEventListener('abort', abort); onAbort?.(); reject(signal.reason) }
++    signal.addEventListener('abort', abort, { once: true })
++    // Observe the underlying promise even when cancellation raced its creation.
++    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort))
++    if (signal.aborted) abort()
++  })
++}
++
++async function boundedJson(response: Response, signal: AbortSignal): Promise<unknown> {
++  signal.throwIfAborted()
++  const length = response.headers.get('content-length')
++  if (length !== null && /^\d+$/u.test(length) && Number(length) > RESPONSE_LIMIT) {
++    cancelBody(response)
++    throw new RemoteBridgeError('REMOTE_RESPONSE_TOO_LARGE', 'ticket-error', response.status)
++  }
++  const reader = response.body?.getReader()
++  if (!reader) throw new RemoteBridgeError('REMOTE_RESPONSE_INVALID', 'ticket-error', response.status)
++  let bytes = 0
++  let text = ''
++  const decoder = new TextDecoder('utf-8', { fatal: true })
++  const cancel = () => { void reader.cancel().catch(() => {}) }
++  try {
++    while (true) {
++      const chunk = await abortable(reader.read(), signal, cancel)
++      signal.throwIfAborted()
++      if (chunk.done) break
++      bytes += chunk.value.byteLength
++      if (bytes > RESPONSE_LIMIT) throw new RemoteBridgeError('REMOTE_RESPONSE_TOO_LARGE', 'ticket-error', response.status)
++      text += decoder.decode(chunk.value, { stream: true })
++    }
++    text += decoder.decode()
++    signal.throwIfAborted()
++    return JSON.parse(text) as unknown
++  } catch (error) {
++    cancel()
++    signal.throwIfAborted()
++    if (error instanceof RemoteBridgeError) throw error
++    throw new RemoteBridgeError('REMOTE_RESPONSE_INVALID', 'ticket-error', response.status)
++  } finally {
++    reader.releaseLock()
++  }
++}
++
++function denied(status: number, payload?: unknown): RemoteBridgeError {
++  const code = payload && typeof payload === 'object' && 'code' in payload ? payload.code : undefined
++  if (status === 403 && code === 'REMOTE_ORIGIN_DENIED') return new RemoteBridgeError('REMOTE_REQUEST_DENIED', 'permission-denied', status)
++  if ((status === 401 || status === 403) && (code === 'RESUME_PROOF_INVALID' || code === 'RESUME_PROOF_REQUIRED')) return new RemoteBridgeError(code, 'new-session-required', status)
++  if (status === 409 && code === 'REMOTE_NEW_SESSION_REQUIRED') return new RemoteBridgeError('REMOTE_NEW_SESSION_REQUIRED', 'new-session-required', status)
++  if (status === 401) return new RemoteBridgeError('REMOTE_AUTH_EXPIRED', 'auth-required', status)
++  if (status === 403) return new RemoteBridgeError('REMOTE_UNAVAILABLE', 'permission-denied', status)
++  return new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', status)
++}
++
++async function responseJson(response: Response, signal: AbortSignal): Promise<unknown> {
++  signal.throwIfAborted()
++  if (response.redirected || response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
++    cancelBody(response)
++    throw new RemoteBridgeError('REMOTE_RESPONSE_INVALID', 'ticket-error', response.status)
++  }
++  if (!/^application\/json(?:\s*;|$)/iu.test(response.headers.get('content-type') ?? '')) {
++    cancelBody(response)
++    throw response.status === 401 || response.status === 403 ? denied(response.status) : new RemoteBridgeError('REMOTE_RESPONSE_INVALID', 'ticket-error', response.status)
++  }
++  let payload: unknown
++  try { payload = await boundedJson(response, signal) } catch (error) {
++    signal.throwIfAborted()
++    if (response.status === 401 || response.status === 403) throw denied(response.status)
++    throw error
++  }
++  signal.throwIfAborted()
++  if (!response.ok) throw denied(response.status, payload)
++  return payload
++}
++
++function exact(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
++  return value !== null && typeof value === 'object' && !Array.isArray(value) &&
++    Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
++}
++function safeString(value: unknown, max = REQUEST_LIMIT): value is string {
++  return typeof value === 'string' && value.length > 0 && value.length <= max && !/[\u0000-\u0020\u007f]/u.test(value)
++}
++function safeResumeProof(value: unknown): value is string {
++  return safeString(value) && /^[\x21-\x7e]+$/u.test(value)
++}
++
++async function requestJson(operation: 'ticket' | 'uac', body: unknown, signal?: AbortSignal, resumeTicket?: string, validate?: (payload: unknown) => boolean): Promise<unknown> {
++  signal?.throwIfAborted()
++  const active = state()
++  if (active.closed) throw new RemoteBridgeError('REMOTE_CONTEXT_CLOSED')
++  if (active.operations.has(operation)) throw new RemoteBridgeError('REMOTE_BUSY')
++  const text = JSON.stringify(body)
++  const initialTicket = operation === 'ticket' && !Object.hasOwn(body as object, 'sessionId')
++  if (new TextEncoder().encode(text).byteLength > REQUEST_LIMIT || (resumeTicket !== undefined && !safeResumeProof(resumeTicket))) throw new RemoteBridgeError('REMOTE_REQUEST_INVALID')
++  const abort = new AbortController()
++  const cancel = () => abort.abort(signal?.reason)
++  signal?.addEventListener('abort', cancel, { once: true })
++  const timeout = window.setTimeout(() => abort.abort(new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', 504)), API_TIMEOUT_MS)
++  const deadlineAt = performance.now() + API_TIMEOUT_MS
++  const assertActive = () => {
++    assertCurrent(active, abort.signal)
++    if (performance.now() >= deadlineAt) throw new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', 504)
++  }
++  let response: Response | undefined
++  active.pending.add(abort)
++  active.operations.add(operation)
++  try {
++    assertActive()
++    const requestHeaders: Record<string, string> = { ...headers(active), 'content-type': 'application/json' }
++    if (resumeTicket) requestHeaders['x-mirror-resume-ticket'] = resumeTicket
++    if (initialTicket) requestHeaders['x-codex-remote-intent'] = 'new'
++    if (initialTicket) { active.lastFailure = null; publish(active, 'connecting') }
++    response = await abortable<Response>(fetch(new URL(operation === 'ticket' ? '/_remote/session/ticket' : '/_remote/uac/view-lease', window.location.origin), {
++      method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: abort.signal,
++      headers: requestHeaders, body: text,
++    }).then(value => { if (abort.signal.aborted) cancelBody(value); return value }), abort.signal)
++    assertActive()
++    const payload = await responseJson(response, abort.signal)
++    assertActive()
++    if (validate && !validate(payload)) throw new RemoteBridgeError('REMOTE_RESPONSE_INVALID', 'ticket-error', response.status)
++    if (operation === 'ticket') {
++      active.lastFailure = null
++      if (!initialTicket && active.observedTransport !== null) publish(active, active.observedTransport)
++    }
++    return payload
++  } catch (error) {
++    signal?.throwIfAborted()
++    if (abort.signal.aborted && !(abort.signal.reason instanceof RemoteBridgeError)) throw abort.signal.reason
++    if (error instanceof DOMException && error.name === 'AbortError') throw error
++    const failure = error instanceof RemoteBridgeError ? error : new RemoteBridgeError('REMOTE_UNAVAILABLE')
++    if (operation === 'ticket') active.lastFailure = failure.remoteStatus
++    publish(active, failure.remoteStatus)
++    throw failure
++  } finally {
++    if (response && !response.bodyUsed) cancelBody(response)
++    window.clearTimeout(timeout)
++    signal?.removeEventListener('abort', cancel)
++    active.pending.delete(abort)
++    active.operations.delete(operation)
++  }
++}
++
++/** No implicit new issuance, replay, TURN lookup or auth assertion forwarding. */
++export async function requestRemoteSessionTicket(permission: 'view' | 'control', sessionId?: string, resumeTicket?: string, signal?: AbortSignal): Promise<unknown> {
++  if ((permission !== 'view' && permission !== 'control') || (sessionId !== undefined && (!safeString(sessionId) || !safeResumeProof(resumeTicket))) || (sessionId === undefined && resumeTicket !== undefined)) throw new RemoteBridgeError('REMOTE_REQUEST_INVALID')
++  return requestJson('ticket', { permission, ...(sessionId !== undefined ? { sessionId } : {}) }, signal, resumeTicket, payload =>
++    exact(payload, ['deviceId', 'permission', 'sessionId', 'ticket']) && safeString(payload.deviceId) && safeString(payload.sessionId) &&
++    safeString(payload.ticket, RESPONSE_LIMIT) && payload.permission === permission && (sessionId === undefined || payload.sessionId === sessionId))
++}
++
++/** The existing UAC signer and view-only schema remain the authority. */
++export async function requestRemoteUacViewLease(request: unknown, signal: AbortSignal): Promise<unknown> {
++  if (!exact(request, ['nonce', 'deviceId', 'windowsSessionId', 'sessionId', 'browserN', 'browserE']) ||
++      !safeString(request.nonce) || !safeString(request.deviceId) || !safeString(request.sessionId) || !safeString(request.browserN) || request.browserE !== 'AQAB' ||
++      typeof request.windowsSessionId !== 'number' || !Number.isSafeInteger(request.windowsSessionId) || request.windowsSessionId < 0) throw new RemoteBridgeError('REMOTE_REQUEST_INVALID')
++  return requestJson('uac', request, signal)
++}
+diff --git a/apps/viewer/src/useRemoteSession.ts b/apps/viewer/src/useRemoteSession.ts
+index 454b3a0..8de9b56 100644
+--- a/apps/viewer/src/useRemoteSession.ts
++++ b/apps/viewer/src/useRemoteSession.ts
+@@ -35,7 +35,7 @@ import {
+   preserveDevelopmentConfig,
+   readDevelopmentConfig,
+ } from './developmentConfig'
+-import { isProductionHost, requestSessionConfig } from './productionSession'
++import { isProductionHost, requestSessionConfig, requestSessionProof, SessionTicketError } from './productionSession'
+ import {
+   SIGNALING_RECOVERY_INITIAL_DELAY_MS,
+   canRecoverSignalingWithoutPeerRestart,
+@@ -56,6 +56,16 @@ import {
+ const ICE_GATHERING_TIMEOUT_MS = 10_000
+ const MAX_CLIPBOARD_ENTRIES = 20
+ const VIDEO_STATS_INTERVAL_MS = 1_000
++const TICKET_TIMEOUT_MS = 10_000
++const PROOF_RENEWAL_INTERVAL_MS = 120_000
++const RECOVERY_MAX_ATTEMPTS = 3
++const RECOVERY_WINDOW_MS = 30_000
++class TicketOperationCancelled extends Error {
++  constructor(readonly reason: 'viewer-closed' | 'connection-ended' | 'superseded') {
++    super(reason)
++    this.name = 'TicketOperationCancelled'
++  }
++}
+ 
+ interface InboundVideoStatsRecord {
+   readonly id?: string
+@@ -258,12 +268,16 @@ interface RemoteSessionState {
+   readonly canConnect: boolean
+   readonly connect: () => void
+   readonly connectionState: ConnectionState
++  readonly isRecovering: boolean
++  readonly isTransportReady: boolean
++  readonly mediaGeneration: number
+   readonly controlGranted: boolean
+   readonly controlLocked: boolean
+   readonly controlPolicyEnabled: boolean
+   readonly deviceId: string | null
+   readonly disconnect: () => void
+   readonly errorMessage: string | null
++  readonly errorCode: string | null
+   readonly errorAction: string | null
+   readonly canRetry: boolean
+   readonly clipboardEntries: readonly ClipboardEntry[]
+@@ -303,6 +317,7 @@ interface RemoteSessionState {
+ function waitForIceGathering(
+   peer: RTCPeerConnection,
+   timeoutMs = ICE_GATHERING_TIMEOUT_MS,
++  signal?: AbortSignal,
+ ): Promise<void> {
+   if (peer.iceGatheringState === 'complete') {
+     return Promise.resolve()
+@@ -317,6 +332,7 @@ function waitForIceGathering(
+         timer = null
+       }
+       peer.removeEventListener('icegatheringstatechange', handleStateChange)
++      signal?.removeEventListener('abort', finish)
+       resolve()
+     }
+ 
+@@ -331,6 +347,8 @@ function waitForIceGathering(
+     // leaving the viewer stuck in 'negotiating'. Mirrors the host agent's 10s cap.
+     timer = window.setTimeout(finish, timeoutMs)
+     peer.addEventListener('icegatheringstatechange', handleStateChange)
++    signal?.addEventListener('abort', finish, { once: true })
++    if (signal?.aborted) finish()
+   })
+ }
+ 
+@@ -342,6 +360,16 @@ export function useRemoteSession(): RemoteSessionState {
+   // True while a production ticket fetch is in flight (before any socket opens),
+   // so a second connect() can't start and disconnect() can cancel it.
+   const isConnecting = useRef(false)
++  const ticketAbort = useRef<AbortController | null>(null)
++  const connectionAbort = useRef<AbortController | null>(null)
++  const receivedStream = useRef<MediaStream | null>(null)
++  const receivedVideoTrack = useRef<MediaStreamTrack | null>(null)
++  const ticketTimer = useRef<number | null>(null)
++  const proofRenewalTimer = useRef<number | null>(null)
++  const renewalInFlight = useRef<{ cycle: number; promise: Promise<DevelopmentConnectionConfig> } | null>(null)
++  const recoveryBlocked = useRef(false)
++  const recoveryStartedAt = useRef<number | null>(null)
++  const recoveryDeadlineTimer = useRef<number | null>(null)
+   const webSocket = useRef<WebSocket | null>(null)
+   const peerConnection = useRef<RTCPeerConnection | null>(null)
+   const controlChannel = useRef<RTCDataChannel | null>(null)
+@@ -392,7 +420,11 @@ export function useRemoteSession(): RemoteSessionState {
+   const userDisconnected = useRef(false)
+   const [connectionState, setConnectionState] =
+     useState<ConnectionState>('offline')
++  const [isRecovering, setIsRecovering] = useState(false)
++  const [isTransportReady, setIsTransportReady] = useState(false)
++  const [mediaGeneration, setMediaGeneration] = useState(0)
+   const [errorMessage, setErrorMessage] = useState<string | null>(null)
++  const [errorCode, setErrorCode] = useState<string | null>(null)
+   const [errorAction, setErrorAction] = useState<string | null>(null)
+   const [canRetry, setCanRetry] = useState(false)
+   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null)
+@@ -413,7 +445,7 @@ export function useRemoteSession(): RemoteSessionState {
+   const [controlLocked, setControlLocked] = useState(false)
+   const [controlPolicyEnabled, setControlPolicyEnabled] = useState(false)
+   const [videoProfile, setVideoProfileState] =
+-    useState<VideoProfile>('balanced')
++    useState<VideoProfile>('high')
+   const [videoProfileError, setVideoProfileError] = useState<string | null>(null)
+   const [videoProfilePending, setVideoProfilePending] = useState(false)
+   const [videoProfileStabilizing, setVideoProfileStabilizing] = useState(false)
+@@ -463,6 +495,10 @@ export function useRemoteSession(): RemoteSessionState {
+   }
+ 
+   function updateActiveState(): void {
++    const transportReady = peerConnection.current?.connectionState === 'connected' &&
++      receivedVideoTrack.current?.kind === 'video' && receivedVideoTrack.current.readyState === 'live' && isVideoTrackReady.current
++    setIsTransportReady(transportReady)
++    if (!transportReady) return
+     const currentIndex = ACTIVE_STATE_ORDER.indexOf(
+       stateRef.current as (typeof ACTIVE_STATE_ORDER)[number],
+     )
+@@ -681,6 +717,11 @@ export function useRemoteSession(): RemoteSessionState {
+   }
+ 
+   function releaseResources(): void {
++    if (userDisconnected.current || recoveryBlocked.current) stopRecoveryDeadline()
++    connectionAbort.current?.abort()
++    connectionAbort.current = null
++    cancelTicketRequest()
++    stopProofRenewal()
+     pendingControlMove.current.clear()
+     controlBufferPeak.current = 0
+     isConnecting.current = false
+@@ -738,6 +779,11 @@ export function useRemoteSession(): RemoteSessionState {
+     peerConnection.current = null
+     webSocket.current?.close(1000, 'Viewer closed')
+     webSocket.current = null
++    receivedStream.current?.getTracks?.().forEach(track => track.stop())
++    receivedStream.current = null
++    receivedVideoTrack.current = null
++    setIsTransportReady(false)
++    setMediaGeneration(previous => previous + 1)
+     setMediaStream(null)
+     setRoundTripTimeMs(null)
+     controlRttSample.current = null
+@@ -784,6 +830,7 @@ export function useRemoteSession(): RemoteSessionState {
+   }
+ 
+   function applyConnectionIssue(code: string, retryable?: boolean): void {
++    setErrorCode(code)
+     const issue = describeConnectionIssue(code, retryable)
+     setErrorMessage(issue.message)
+     setErrorAction(issue.action)
+@@ -814,21 +861,158 @@ export function useRemoteSession(): RemoteSessionState {
+     signalingRecoveryDelay.current = SIGNALING_RECOVERY_INITIAL_DELAY_MS
+   }
+ 
++  function cancelTicketRequest(reason: 'viewer-closed' | 'connection-ended' = userDisconnected.current ? 'viewer-closed' : 'connection-ended'): void {
++    if (ticketTimer.current !== null) window.clearTimeout(ticketTimer.current)
++    ticketTimer.current = null
++    const abort = ticketAbort.current
++    ticketAbort.current = null
++    abort?.abort(new TicketOperationCancelled(reason))
++  }
++
++  function stopProofRenewal(): void {
++    if (proofRenewalTimer.current !== null) window.clearTimeout(proofRenewalTimer.current)
++    proofRenewalTimer.current = null
++  }
++
++  function blockRecovery(cycle: number, error: unknown): void {
++    if (cycle !== activeCycle.current) return
++    recoveryBlocked.current = true
++    stopRecoveryDeadline()
++    setIsRecovering(false)
++    cancelAutoReconnect()
++    cancelSignalingRecovery()
++    stopProofRenewal()
++    applyConnectionIssue(error instanceof SessionTicketError ? error.code : 'TICKET_SERVICE_UNAVAILABLE')
++    teardownForCycle(cycle)
++  }
++
++  /** One in-flight ticket operation per connection, with an absolute deadline. */
++  function fetchForCycle<T>(cycle: number, request: (signal: AbortSignal) => Promise<T>): Promise<T> {
++    // Unknown issuance may not be replaced or replayed in the same cycle.
++    if (ticketAbort.current !== null) return Promise.reject(new Error('TICKET_OPERATION_PENDING'))
++    const abort = new AbortController()
++    ticketAbort.current = abort
++    const deadline = Math.min(performance.now() + TICKET_TIMEOUT_MS,
++      recoveryStartedAt.current === null ? Infinity : recoveryStartedAt.current + RECOVERY_WINDOW_MS)
++    let rejectAbort!: (reason?: unknown) => void
++    const cancelled = new Promise<never>((_, reject) => { rejectAbort = reject })
++    const onAbort = () => rejectAbort(abort.signal.reason)
++    abort.signal.addEventListener('abort', onAbort, { once: true })
++    ticketTimer.current = window.setTimeout(() => abort.abort(new Error('TICKET_DEADLINE')), Math.max(0, deadline - performance.now()))
++    return Promise.race([request(abort.signal), cancelled]).then(value => {
++      if (abort.signal.aborted) throw abort.signal.reason
++      if (cycle !== activeCycle.current || ticketAbort.current !== abort) throw new TicketOperationCancelled('superseded')
++      if (performance.now() >= deadline) throw new Error('TICKET_DEADLINE')
++      return value
++    }).finally(() => {
++      abort.signal.removeEventListener('abort', onAbort)
++      if (ticketAbort.current === abort) {
++        if (ticketTimer.current !== null) window.clearTimeout(ticketTimer.current)
++        ticketTimer.current = null
++        ticketAbort.current = null
++      }
++    })
++  }
++
++  function scheduleProofRenewal(cycle: number): void {
++    stopProofRenewal()
++    if (!isProduction.current || recoveryBlocked.current || cycle !== activeCycle.current || userDisconnected.current) return
++    proofRenewalTimer.current = window.setTimeout(() => {
++      proofRenewalTimer.current = null
++      const previous = config.current
++      if (!previous || cycle !== activeCycle.current || recoveryBlocked.current || userDisconnected.current) return
++      const operation = { cycle, promise: fetchForCycle(cycle, signal => requestSessionProof(previous.permission ?? 'control', previous.sessionId, previous.ticket, signal)).then(fresh => {
++        if (cycle !== activeCycle.current || config.current !== previous || userDisconnected.current) throw new TicketOperationCancelled('superseded')
++        if (fresh.deviceId !== previous.deviceId || fresh.sessionId !== previous.sessionId || fresh.permission !== (previous.permission ?? 'control')) {
++          throw new SessionTicketError('RESUME_PROOF_INVALID')
++        }
++        const renewed = { ...previous, ticket: fresh.ticket }
++        config.current = renewed
++        return renewed
++      }) }
++      renewalInFlight.current = operation
++      void operation.promise.then(() => {
++        if (renewalInFlight.current === operation && cycle === activeCycle.current && recoveryStartedAt.current === null && !userDisconnected.current) scheduleProofRenewal(cycle)
++      }).catch(error => {
++        if (!(error instanceof TicketOperationCancelled) && renewalInFlight.current === operation && cycle === activeCycle.current && !userDisconnected.current) blockRecovery(cycle, error)
++      }).finally(() => {
++        if (renewalInFlight.current === operation) renewalInFlight.current = null
++      })
++    }, PROOF_RENEWAL_INTERVAL_MS)
++  }
++
++  function takeRecoveryAttempt(): boolean {
++    if (recoveryBlocked.current || userDisconnected.current) return false
++    if (isProduction.current && (!config.current?.sessionId || !config.current.ticket)) {
++      blockRecovery(activeCycle.current, new SessionTicketError('RESUME_PROOF_INVALID'))
++      return false
++    }
++    if (recoveryStartedAt.current === null) {
++      recoveryStartedAt.current = performance.now()
++      recoveryDeadlineTimer.current = window.setTimeout(() => {
++        recoveryDeadlineTimer.current = null
++        recoveryWindowExpired()
++      }, RECOVERY_WINDOW_MS)
++    }
++    if (autoReconnectAttempts.current >= Math.min(AUTO_RECONNECT_MAX_ATTEMPTS, RECOVERY_MAX_ATTEMPTS) || performance.now() - recoveryStartedAt.current >= RECOVERY_WINDOW_MS) {
++      recoveryBlocked.current = true
++      setIsRecovering(false)
++      applyConnectionIssue('RECOVERY_EXHAUSTED')
++      teardownForCycle(activeCycle.current)
++      return false
++    }
++    autoReconnectAttempts.current += 1
++    setIsRecovering(true)
++    return true
++  }
++
++  function stopRecoveryDeadline(): void {
++    if (recoveryDeadlineTimer.current !== null) window.clearTimeout(recoveryDeadlineTimer.current)
++    recoveryDeadlineTimer.current = null
++  }
++
++  function resetRecovery(): void {
++    stopRecoveryDeadline()
++    autoReconnectAttempts.current = 0
++    recoveryStartedAt.current = null
++    setIsRecovering(false)
++  }
++
++  function finishRecovery(): void {
++    if (!recoveryWindowExpired()) resetRecovery()
++  }
++
++  function recoveryWindowExpired(): boolean {
++    if (recoveryStartedAt.current === null || performance.now() - recoveryStartedAt.current < RECOVERY_WINDOW_MS) return false
++    recoveryBlocked.current = true
++    setIsRecovering(false)
++    applyConnectionIssue('RECOVERY_EXHAUSTED')
++    teardownForCycle(activeCycle.current)
++    return true
++  }
++
+   function scheduleSignalingRecovery(cycle: number): void {
+     if (
+       cycle !== activeCycle.current ||
+       userDisconnected.current ||
+       signalingRecoveryTimer.current !== null ||
+       signalingRecoveryInFlight.current ||
++      recoveryBlocked.current ||
+       !canPreservePeerDuringSignalingRecovery()
+     ) {
+       return
+     }
+ 
++    stopProofRenewal()
++    if (!takeRecoveryAttempt()) return
++    // Reuse this renewal even if it finishes before the recovery timer runs.
++    const renewal = renewalInFlight.current?.cycle === cycle ? renewalInFlight.current : null
++
+     const delay = signalingRecoveryDelay.current
+     signalingRecoveryDelay.current = nextSignalingRecoveryDelay(delay)
+     signalingRecoveryTimer.current = window.setTimeout(() => {
+       signalingRecoveryTimer.current = null
++      if (recoveryWindowExpired()) return
+       if (
+         cycle !== activeCycle.current ||
+         userDisconnected.current ||
+@@ -847,9 +1031,9 @@ export function useRemoteSession(): RemoteSessionState {
+       }
+ 
+       signalingRecoveryInFlight.current = true
+-      void requestSessionConfig('control', activeConfig.sessionId)
++      const resume = renewal ? renewal.promise : fetchForCycle(cycle, signal => requestSessionConfig(activeConfig.permission ?? 'control', activeConfig.sessionId, activeConfig.ticket, signal))
++      void resume
+         .then((fetched) => {
+-          signalingRecoveryInFlight.current = false
+           if (
+             cycle !== activeCycle.current ||
+             userDisconnected.current ||
+@@ -857,11 +1041,14 @@ export function useRemoteSession(): RemoteSessionState {
+           ) {
+             return
+           }
++          signalingRecoveryInFlight.current = false
+           startConnection(fetched, cycle, true)
+         })
+-        .catch(() => {
++        .catch(error => {
++          if (cycle !== activeCycle.current || userDisconnected.current) return
+           signalingRecoveryInFlight.current = false
+-          scheduleSignalingRecovery(cycle)
++          if (error instanceof TicketOperationCancelled) return
++          blockRecovery(cycle, error)
+         })
+     }, delay)
+   }
+@@ -875,15 +1062,17 @@ export function useRemoteSession(): RemoteSessionState {
+   function scheduleAutoReconnect(): void {
+     if (
+       userDisconnected.current ||
++      recoveryBlocked.current ||
+       autoReconnectTimer.current !== null ||
+       autoReconnectAttempts.current >= AUTO_RECONNECT_MAX_ATTEMPTS
+     ) {
+       return
+     }
+-    autoReconnectAttempts.current += 1
++    if (!takeRecoveryAttempt()) return
+     autoReconnectTimer.current = window.setTimeout(() => {
+       autoReconnectTimer.current = null
+-      if (userDisconnected.current || stateRef.current !== 'offline') {
++      if (recoveryWindowExpired()) return
++      if (userDisconnected.current || recoveryBlocked.current || stateRef.current !== 'offline') {
+         return
+       }
+       connectInternal(true)
+@@ -895,6 +1084,13 @@ export function useRemoteSession(): RemoteSessionState {
+     if (cycle !== activeCycle.current) {
+       return
+     }
++    // Cancelling a submitted renewal loses its outcome. A later transport cycle
++    // must require explicit intent rather than submit another signed operation.
++    if (renewalInFlight.current?.cycle === cycle && ticketAbort.current !== null && !userDisconnected.current && !recoveryBlocked.current) {
++      recoveryBlocked.current = true
++      setIsRecovering(false)
++      applyConnectionIssue('TICKET_SERVICE_UNAVAILABLE')
++    }
+     // "offline" can still have a production ticket request or WebSocket
+     // handshake in flight because those happen before the first state
+     // transition. Tear those resources down; only a truly idle offline cycle is
+@@ -939,6 +1135,9 @@ export function useRemoteSession(): RemoteSessionState {
+   function disconnect(): void {
+     // A user-initiated close must never trigger auto-reconnect.
+     userDisconnected.current = true
++    resetRecovery()
++    cancelTicketRequest()
++    stopProofRenewal()
+     autoReconnectAttempts.current = 0
+     cancelAutoReconnect()
+     teardownForCycle(activeCycle.current)
+@@ -1815,23 +2014,40 @@ export function useRemoteSession(): RemoteSessionState {
+     })
+     receivedText.addEventListener('close', () => textReceiver.close())
+     peer.addEventListener('track', (event) => {
+-      if (cycle !== activeCycle.current) {
++      if (cycle !== activeCycle.current || peerConnection.current !== peer || recoveryWindowExpired()) {
+         return
+       }
++      const track = event.track
++      if (!track || track.kind !== 'video' || track.readyState !== 'live') return
+       const [stream] = event.streams
+-      setMediaStream(stream ?? new MediaStream([event.track]))
++      const incoming = stream ?? new MediaStream([event.track])
++      receivedStream.current = incoming
++      receivedVideoTrack.current = track
++      setMediaStream(incoming)
++      setMediaGeneration(previous => previous + 1)
+       startVideoStats(peer, cycle)
+       isVideoTrackReady.current = true
+       updateActiveState()
+       if (peer.connectionState === 'connected') {
++        finishRecovery()
+         clearConnectionEstablishmentTimer()
+       }
++      track.addEventListener('ended', () => {
++        if (cycle !== activeCycle.current || receivedVideoTrack.current !== track) return
++        isVideoTrackReady.current = false
++        setIsTransportReady(false)
++        applyConnectionIssue('WEBRTC_FAILED')
++        teardownForCycle(cycle)
++        scheduleAutoReconnect()
++      }, { once: true, ...(connectionAbort.current ? { signal: connectionAbort.current.signal } : {}) })
+     })
+     peer.addEventListener('connectionstatechange', () => {
++      if (cycle !== activeCycle.current || peerConnection.current !== peer || recoveryWindowExpired()) return
++      updateActiveState()
+       if (peer.connectionState === 'connected') {
+         // A healthy connection clears the retry budget for the next drop.
+-        autoReconnectAttempts.current = 0
+         if (isVideoTrackReady.current) {
++          finishRecovery()
+           clearConnectionEstablishmentTimer()
+         }
+       } else if (peer.connectionState === 'failed') {
+@@ -1842,8 +2058,11 @@ export function useRemoteSession(): RemoteSessionState {
+     })
+ 
+     const offer = await peer.createOffer()
++    if (cycle !== activeCycle.current || peerConnection.current !== peer) return
+     await peer.setLocalDescription(offer)
+-    await waitForIceGathering(peer)
++    if (cycle !== activeCycle.current || peerConnection.current !== peer) return
++    await waitForIceGathering(peer, ICE_GATHERING_TIMEOUT_MS, connectionAbort.current?.signal)
++    if (cycle !== activeCycle.current || peerConnection.current !== peer) return
+     const localDescription = peer.localDescription
+     if (!localDescription?.sdp) {
+       throw new Error('WebRTC offer를 생성하지 못했습니다.')
+@@ -1863,7 +2082,9 @@ export function useRemoteSession(): RemoteSessionState {
+     cycle: number,
+     resumeConfig: DevelopmentConnectionConfig | null = null,
+   ): Promise<void> {
++    if (cycle !== activeCycle.current) return
+     if (message.type === 'session.accept') {
++      if (recoveryWindowExpired()) return
+       // The agent may downgrade a control request to view-only per its local
+       // policy; only inject input when it actually granted control.
+       const granted = message.payload.permission === 'control'
+@@ -1878,10 +2099,13 @@ export function useRemoteSession(): RemoteSessionState {
+         if (canPreservePeerDuringSignalingRecovery()) {
+           config.current = resumeConfig
+           cancelSignalingRecovery()
++          finishRecovery()
++          scheduleProofRenewal(cycle)
+         }
+         return
+       }
+       moveTo('negotiating')
++      scheduleProofRenewal(cycle)
+       await createPeerConnection(cycle)
+       return
+     }
+@@ -1961,17 +2185,20 @@ export function useRemoteSession(): RemoteSessionState {
+         code,
+         message.type === 'error' ? message.payload.retryable : undefined,
+       )
++      stopRecoveryDeadline()
+       teardownForCycle(cycle)
+       return
+     }
+ 
+     if (message.type === 'session.close' || message.type === 'agent.offline') {
+       applyConnectionIssue('AGENT_OFFLINE')
++      stopRecoveryDeadline()
+       teardownForCycle(cycle)
+     }
+   }
+ 
+   function connectInternal(isAuto: boolean): void {
++    if (isAuto && (recoveryBlocked.current || userDisconnected.current)) return
+     // Guard on stateRef (synchronous source of truth) rather than the React
+     // connectionState closure, which can be stale between a disconnect and the
+     // next render and let a second connect start mid-teardown. isConnecting
+@@ -1983,16 +2210,21 @@ export function useRemoteSession(): RemoteSessionState {
+     // automatic retry keeps counting toward the cap.
+     userDisconnected.current = false
+     if (!isAuto) {
+-      autoReconnectAttempts.current = 0
++      resetRecovery()
++      recoveryBlocked.current = false
+       cancelAutoReconnect()
+     }
++    stopProofRenewal()
+ 
+     setErrorMessage(null)
++    setErrorCode(null)
+     setErrorAction(null)
+     setCanRetry(false)
+     // Start a new cycle; handlers below capture it so teardowns (and a
+     // superseded ticket fetch) stay scoped to this connection.
+     const cycle = (activeCycle.current += 1)
++    connectionAbort.current?.abort()
++    connectionAbort.current = new AbortController()
+     startConnectionEstablishmentTimer(cycle)
+ 
+     if (!isProduction.current) {
+@@ -2014,12 +2246,13 @@ export function useRemoteSession(): RemoteSessionState {
+     // open the socket. A disconnect or newer connect during the fetch advances
+     // the cycle so this resolution is dropped.
+     isConnecting.current = true
+-    void requestSessionConfig('control')
++    const previous = isAuto ? config.current : null
++    void fetchForCycle(cycle, signal => requestSessionConfig(previous?.permission ?? 'control', previous?.sessionId, previous?.ticket, signal))
+       .then((fetched) => {
+-        isConnecting.current = false
+         if (cycle !== activeCycle.current || stateRef.current !== 'offline') {
+           return
+         }
++        isConnecting.current = false
+         config.current = fetched
+         try {
+           startConnection(fetched, cycle)
+@@ -2031,16 +2264,13 @@ export function useRemoteSession(): RemoteSessionState {
+           }
+         }
+       })
+-      .catch(() => {
+-        isConnecting.current = false
++      .catch(error => {
+         if (cycle !== activeCycle.current) {
+           return
+         }
++        isConnecting.current = false
+         clearConnectionEstablishmentTimer()
+-        applyConnectionIssue('SESSION_TICKET_FAILED')
+-        if (isAuto) {
+-          scheduleAutoReconnect()
+-        }
++        blockRecovery(cycle, error)
+       })
+   }
+ 
+@@ -2060,7 +2290,7 @@ export function useRemoteSession(): RemoteSessionState {
+     webSocket.current = socket
+ 
+     socket.addEventListener('open', () => {
+-      if (cycle !== activeCycle.current) {
++      if (cycle !== activeCycle.current || webSocket.current !== socket) {
+         socket.close(1000, 'Superseded connection')
+         return
+       }
+@@ -2078,7 +2308,7 @@ export function useRemoteSession(): RemoteSessionState {
+         sendSignaling({
+           payload: {
+             deviceId: activeConfig.deviceId,
+-            permission: 'control',
++            permission: activeConfig.permission ?? 'control',
+             videoProfile,
+           },
+           sequence: nextSignalingSequence(),
+@@ -2099,7 +2329,7 @@ export function useRemoteSession(): RemoteSessionState {
+       }
+     })
+     socket.addEventListener('message', (event) => {
+-      if (cycle !== activeCycle.current || typeof event.data !== 'string') {
++      if (cycle !== activeCycle.current || webSocket.current !== socket || typeof event.data !== 'string') {
+         return
+       }
+ 
+@@ -2148,7 +2378,7 @@ export function useRemoteSession(): RemoteSessionState {
+       })
+     })
+     socket.addEventListener('error', () => {
+-      if (cycle !== activeCycle.current) {
++      if (cycle !== activeCycle.current || webSocket.current !== socket) {
+         return
+       }
+       if (!receivedServerIssue && !canPreservePeerDuringSignalingRecovery()) {
+@@ -2156,18 +2386,14 @@ export function useRemoteSession(): RemoteSessionState {
+       }
+     })
+     socket.addEventListener('close', () => {
+-      if (webSocket.current === socket) {
+-        webSocket.current = null
+-      }
+       if (
+         cycle !== activeCycle.current ||
++        webSocket.current !== socket ||
+         userDisconnected.current
+       ) {
+-        if (!suppressAutoReconnect && stateRef.current === 'offline') {
+-          scheduleAutoReconnect()
+-        }
+         return
+       }
++      webSocket.current = null
+       if (canPreservePeerDuringSignalingRecovery()) {
+         scheduleSignalingRecovery(cycle)
+         return
+@@ -2214,7 +2440,7 @@ export function useRemoteSession(): RemoteSessionState {
+   }
+ 
+   useEffect(() => {
+-    if (config.current) {
++    if (config.current && !isProduction.current) {
+       preserveDevelopmentConfig(config.current)
+     }
+ 
+@@ -2233,6 +2459,9 @@ export function useRemoteSession(): RemoteSessionState {
+     clipboardImageEntries,
+     connect: () => connectInternal(false),
+     connectionState,
++    isRecovering,
++    isTransportReady,
++    mediaGeneration,
+     controlGranted,
+     controlLocked,
+     controlPolicyEnabled,
+@@ -2254,8 +2483,9 @@ export function useRemoteSession(): RemoteSessionState {
+     clearFileDownload,
+     disconnect,
+     errorMessage,
++    errorCode,
+     errorAction,
+-    isControlActive: connectionState === 'control-active' && controlGranted,
++    isControlActive: isTransportReady && connectionState === 'control-active' && controlGranted,
+     mediaStream,
+     releaseRemoteInput,
+     roundTripTimeMs,
+diff --git a/apps/viewer/test/blockNativeIo.ts b/apps/viewer/test/blockNativeIo.ts
+new file mode 100644
+index 0000000..5428af9
+--- /dev/null
++++ b/apps/viewer/test/blockNativeIo.ts
+@@ -0,0 +1,13 @@
++import { beforeEach, vi } from 'vitest'
++
++beforeEach(() => {
++  if (typeof navigator !== 'undefined') Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
++  if (typeof document !== 'undefined') Object.defineProperty(document, 'execCommand', { configurable: true, writable: true,
++    value: () => { throw new Error('SYNTHETIC_CLIPBOARD_BLOCKED') } })
++  vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('SYNTHETIC_NETWORK_BLOCKED') }))
++  class DeniedNativeConnection {
++    constructor() { throw new Error('SYNTHETIC_CONNECTION_BLOCKED') }
++  }
++  vi.stubGlobal('WebSocket', DeniedNativeConnection)
++  vi.stubGlobal('RTCPeerConnection', DeniedNativeConnection)
++})
+diff --git a/apps/viewer/test/isolated.vitest.config.ts b/apps/viewer/test/isolated.vitest.config.ts
+new file mode 100644
+index 0000000..2cadcc4
+--- /dev/null
++++ b/apps/viewer/test/isolated.vitest.config.ts
+@@ -0,0 +1,6 @@
++import { mergeConfig } from 'vitest/config'
++import base from '../vite.config'
++
++// Verification-only: jsdom plus denied native/network entry points. Tests replace
++// dependencies with explicit memory doubles at their external boundaries.
++export default mergeConfig(base, { test: { setupFiles: ['./test/blockNativeIo.ts'] } })
+diff --git a/apps/viewer/test/parentConnect.race.test.tsx b/apps/viewer/test/parentConnect.race.test.tsx
+new file mode 100644
+index 0000000..afbeac6
+--- /dev/null
++++ b/apps/viewer/test/parentConnect.race.test.tsx
+@@ -0,0 +1,151 @@
++import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
++import { afterEach, describe, expect, it, vi } from 'vitest'
++import type { LatencyDiagnostics } from '../src/latencyMetrics'
++import { StrictMode } from 'react'
++
++const mocks = vi.hoisted(() => ({
++  session: {
++    canConnect: true,
++    canSendClipboardText: true,
++    canSendClipboardImage: false,
++    canSendFiles: false,
++    canRetry: false,
++    clipboardEntries: [] as { id: number; receivedAt: number; text: string }[],
++    clipboardImageEntries: [] as { blob: Blob; id: number; receivedAt: number }[],
++    dismissClipboardEntry: vi.fn(),
++    dismissClipboardImageEntry: vi.fn(),
++    downloadableFiles: [] as { name: string; size: number }[],
++    requestFileList: vi.fn(),
++    downloadFile: vi.fn(),
++    fileDownload: null as {
++      errorCode: string | null
++      fileName: string
++      progress: number
++      status: 'downloading' | 'verifying' | 'done' | 'error'
++    } | null,
++    clearFileDownload: vi.fn(),
++    fileTransfer: null as {
++      errorCode: string | null
++      fileName: string
++      progress: number
++      status: 'preparing' | 'sending' | 'verifying' | 'done' | 'error'
++    } | null,
++    clearFileTransfer: vi.fn(),
++    connect: vi.fn(),
++    connectionState: 'offline' as const,
++    controlGranted: false,
++    controlLocked: false,
++    controlPolicyEnabled: false,
++    deviceId: 'device_test',
++    disconnect: vi.fn(),
++    errorAction: null as string | null,
++    errorMessage: null as string | null,
++    isControlActive: false,
++    mediaStream: null as MediaStream | null,
++    releaseRemoteInput: vi.fn(),
++    roundTripTimeMs: null,
++    connectionRoute: {
++      protocol: null as string | null,
++      route: 'unknown' as 'direct' | 'turn' | 'unknown',
++    },
++    videoTelemetry: {
++      diagnostics: undefined as LatencyDiagnostics | undefined,
++      averageQp: null as number | null,
++      decodedFramesPerSecond: null as number | null,
++      frameHeight: null as number | null,
++      frameWidth: null as number | null,
++      jitterMs: null as number | null,
++      packetLossPercent: null as number | null,
++      receivedBitrateMbps: null as number | null,
++    },
++    sendFile: vi.fn(),
++    sendKey: vi.fn(),
++    sendRemoteClipboardImage: vi.fn().mockResolvedValue(undefined),
++    sendPointerButton: vi.fn(),
++    sendPointerMove: vi.fn(),
++    sendPointerWheel: vi.fn(),
++    setRemoteClipboard: vi.fn().mockResolvedValue(undefined),
++    setVideoProfile: vi.fn(),
++    videoProfile: 'balanced' as const,
++    videoProfileError: null as string | null,
++    videoProfilePending: false,
++    videoProfileStabilizing: false,
++  },
++}))
++
++vi.mock('../src/useRemoteSession', () => ({
++  useRemoteSession: () => mocks.session,
++}))
++
++import { App } from '../src/App'
++
++afterEach(() => {
++  cleanup(); document.head.querySelectorAll('meta[name^="codex-remote-"]').forEach(node => node.remove())
++  vi.unstubAllGlobals(); vi.clearAllMocks(); mocks.session.canConnect = true; mocks.session.errorMessage = null
++})
++function bootstrap() {
++  for (const [name, content] of Object.entries({ 'codex-remote-context': 'race_context', 'codex-remote-csrf': 'race_csrf', 'codex-remote-generation': '23', 'codex-remote-auth-expires': String(Date.now() + 60_000) })) {
++    const node = document.createElement('meta'); node.name = name; node.content = content; document.head.append(node)
++  }
++}
++it('listens before remote-ready, queues one current-generation intent until auth readiness, and never connects from load', async () => {
++  bootstrap()
++  let ready = 0
++  const parent = { postMessage: vi.fn((data: { type: string }) => {
++    if (data.type === 'codex-webui:remote-ready') { ready++; intent() }
++  }) }
++  function intent(origin = window.location.origin, source: unknown = parent, generation = 23, extra = {}) {
++    window.dispatchEvent(new MessageEvent('message', { origin, source: source as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation, ...extra } }))
++  }
++  vi.stubGlobal('parent', parent)
++  mocks.session.canConnect = false
++  const view = render(<App />)
++  expect(ready).toBe(1)
++  expect(mocks.session.connect).not.toHaveBeenCalled()
++  await act(async () => { intent(); window.dispatchEvent(new Event('load')); view.rerender(<App />) })
++  expect(mocks.session.connect).not.toHaveBeenCalled()
++  mocks.session.canConnect = true
++  await act(async () => { view.rerender(<App />) })
++  expect(mocks.session.connect).toHaveBeenCalledTimes(1)
++  await act(async () => { intent(); view.rerender(<App />) })
++  expect(mocks.session.connect).toHaveBeenCalledTimes(1)
++  expect(parent.postMessage.mock.calls.some(([message]) => 'status' in message && message.status === 'connected')).toBe(false)
++  view.unmount(); intent(); expect(mocks.session.connect).toHaveBeenCalledTimes(1)
++})
++it('ignores auth/target restoration and wrong source, origin, generation or extra message fields', async () => {
++  bootstrap()
++  const parent = { postMessage: vi.fn() }; vi.stubGlobal('parent', parent)
++  mocks.session.canConnect = false
++  const view = render(<App />)
++  const intent = (origin: string, source: unknown, generation: number, extra = {}) => window.dispatchEvent(new MessageEvent('message', { origin, source: source as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation, ...extra } }))
++  await act(async () => {
++    intent('https://foreign.invalid', parent, 23); intent(window.location.origin, window, 23)
++    intent(window.location.origin, parent, 22); intent(window.location.origin, parent, 23, { permission: 'control' })
++    window.dispatchEvent(new Event('load')); mocks.session.canConnect = true; view.rerender(<App />)
++  })
++  expect(mocks.session.connect).not.toHaveBeenCalled()
++  await act(async () => { intent(window.location.origin, parent, 23) })
++  expect(mocks.session.connect).toHaveBeenCalledTimes(1)
++})
++it('drops an accepted pending intent if metadata changes before auth readiness', async () => {
++  bootstrap()
++  const parent = { postMessage: vi.fn() }; vi.stubGlobal('parent', parent)
++  mocks.session.canConnect = false
++  const view = render(<App />)
++  await act(async () => window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: parent as unknown as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation: 23 } })))
++  document.querySelector('meta[name="codex-remote-generation"]')!.setAttribute('content', '24')
++  mocks.session.canConnect = true
++  await act(async () => view.rerender(<App />))
++  expect(mocks.session.connect).not.toHaveBeenCalled()
++})
++it('consumes an immediate ready response only once under React StrictMode effects', async () => {
++  bootstrap()
++  const parent = { postMessage: vi.fn((message: { type: string }) => {
++    if (message.type === 'codex-webui:remote-ready') window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: parent as unknown as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation: 23 } }))
++  }) }
++  vi.stubGlobal('parent', parent)
++  render(<StrictMode><App /></StrictMode>)
++  await act(async () => { await Promise.resolve() })
++  expect(mocks.session.connect).toHaveBeenCalledTimes(1)
++})
++
+diff --git a/apps/viewer/test/parentConnect.real.test.tsx b/apps/viewer/test/parentConnect.real.test.tsx
+new file mode 100644
+index 0000000..4c626c9
+--- /dev/null
++++ b/apps/viewer/test/parentConnect.real.test.tsx
+@@ -0,0 +1,154 @@
++import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
++import { StrictMode } from 'react'
++import { afterEach, expect, it, vi } from 'vitest'
++import { App } from '../src/App'
++import { disposeRemoteBridge } from '../src/remoteBridge'
++const frameDescriptor = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, 'requestVideoFrameCallback')
++const cancelFrameDescriptor = Object.getOwnPropertyDescriptor(HTMLVideoElement.prototype, 'cancelVideoFrameCallback')
++
++afterEach(() => {
++  cleanup(); disposeRemoteBridge()
++  document.head.querySelectorAll('meta[name^="codex-remote-"]').forEach(node => node.remove())
++  vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); window.history.replaceState({}, '', '/')
++  if (frameDescriptor) Object.defineProperty(HTMLVideoElement.prototype, 'requestVideoFrameCallback', frameDescriptor)
++  else delete (HTMLVideoElement.prototype as Partial<HTMLVideoElement>).requestVideoFrameCallback
++  if (cancelFrameDescriptor) Object.defineProperty(HTMLVideoElement.prototype, 'cancelVideoFrameCallback', cancelFrameDescriptor)
++  else delete (HTMLVideoElement.prototype as Partial<HTMLVideoElement>).cancelVideoFrameCallback
++})
++
++it.each([401, 403, 'malformed', 'redirect-error'])('reports typed TURN failure %s through the real App/hook/broker graph without automatic issuance', async failure => {
++  vi.useFakeTimers(); window.history.replaceState({}, '', '/_remote/'); vi.stubEnv('VITE_SIGNALING_WS_URL', 'wss://fixture.invalid/ws')
++  for (const [name, content] of Object.entries({ 'codex-remote-context': 'auth_context', 'codex-remote-csrf': 'auth_csrf', 'codex-remote-generation': '33', 'codex-remote-auth-expires': String(Date.now() + 600_000) })) {
++    const node = document.createElement('meta'); node.name = name; node.content = content; document.head.append(node)
++  }
++  const parent = { postMessage: vi.fn((message: { type: string; status?: string }) => {
++    if (message.type === 'codex-webui:remote-ready') window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: parent as unknown as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation: 33 } }))
++  }) }; vi.stubGlobal('parent', parent)
++  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
++    const path = new URL(String(input)).pathname
++    if (path === '/_remote/context') return new Response(null, { status: 204 })
++    if (path === '/turn') {
++      if (failure === 'redirect-error') throw new TypeError('redirect:error')
++      return new Response(JSON.stringify(failure === 'malformed' ? null : {}), { status: typeof failure === 'number' ? failure : 200, headers: { 'content-type': 'application/json' } })
++    }
++    return new Response(JSON.stringify({ deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'fixture_ticket' }), { headers: { 'content-type': 'application/json' } })
++  }); vi.stubGlobal('fetch', fetcher)
++  render(<StrictMode><App /></StrictMode>)
++  const expected = typeof failure === 'number' ? 'auth-required' : 'ticket-error'
++  await vi.waitFor(() => expect(parent.postMessage).toHaveBeenLastCalledWith({ type: 'codex-webui:remote-state', version: 1, generation: 33, status: expected }, window.location.origin))
++  expect(screen.getByTestId('connect-button').textContent).toContain('다시 연결')
++  expect((screen.getByTestId('connect-button') as HTMLButtonElement).disabled).toBe(false)
++  await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++  expect(fetcher.mock.calls.filter(([input]) => new URL(String(input)).pathname === '/_remote/session/ticket')).toHaveLength(1)
++})
++
++it.each(['frame-callback', 'loadeddata'])('publishes connected only after current peer + live track + current first frame (%s)', async mode => {
++  window.history.replaceState({}, '', '/_remote/'); vi.stubEnv('VITE_SIGNALING_WS_URL', 'wss://fixture.invalid/ws')
++  for (const [name, content] of Object.entries({ 'codex-remote-context': 'media_context', 'codex-remote-csrf': 'media_csrf', 'codex-remote-generation': '32', 'codex-remote-auth-expires': String(Date.now() + 60_000) })) {
++    const node = document.createElement('meta'); node.name = name; node.content = content; document.head.append(node)
++  }
++  const parent = { postMessage: vi.fn((message: { type: string; status?: string }) => {
++    if (message.type === 'codex-webui:remote-ready') window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: parent as unknown as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation: 32 } }))
++  }) }; vi.stubGlobal('parent', parent)
++  class Socket extends EventTarget {
++    static OPEN = 1; static latest: Socket; readyState = 0
++    constructor() { super(); Socket.latest = this }
++    send() {}
++    close() { this.readyState = 3; this.dispatchEvent(new Event('close')) }
++  }
++  class Channel extends EventTarget { readyState = 'connecting'; bufferedAmount = 0; send() {}; close() { this.readyState = 'closed' } }
++  class Peer extends EventTarget {
++    static latest: Peer; connectionState = 'new'; iceGatheringState = 'complete'; localDescription: unknown = null
++    constructor() { super(); Peer.latest = this }
++    addTransceiver() { return {} }
++    createDataChannel() { return new Channel() }
++    async createOffer() { return { type: 'offer', sdp: 'v=0\r\n' } }
++    async setLocalDescription(value: unknown) { this.localDescription = value }
++    async getStats() { return new Map() }
++    close() { this.connectionState = 'closed' }
++  }
++  vi.stubGlobal('WebSocket', Socket); vi.stubGlobal('RTCPeerConnection', Peer)
++  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
++    const path = new URL(String(input)).pathname
++    if (path === '/_remote/context') return new Response(null, { status: 204 })
++    return new Response(JSON.stringify(path === '/turn' ? { iceServers: [] } : { deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'fixture_ticket' }), { headers: { 'content-type': 'application/json' } })
++  }))
++  const callbacks: VideoFrameRequestCallback[] = []
++  if (mode === 'frame-callback') {
++    Object.defineProperty(HTMLVideoElement.prototype, 'requestVideoFrameCallback', { configurable: true, value: (callback: VideoFrameRequestCallback) => callbacks.push(callback) })
++    Object.defineProperty(HTMLVideoElement.prototype, 'cancelVideoFrameCallback', { configurable: true, value: vi.fn() })
++  }
++  const view = render(<StrictMode><App /></StrictMode>)
++  await vi.waitFor(() => expect(Socket.latest).toBeDefined())
++  act(() => { Socket.latest.readyState = 1; Socket.latest.dispatchEvent(new Event('open')) })
++  await act(async () => { Socket.latest.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 60_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 }) })); await Promise.resolve(); await Promise.resolve() })
++  const track = Object.assign(new EventTarget(), { kind: 'video', readyState: 'live', stop: vi.fn() })
++  let tracks = [track]
++  const stream = { getTracks: () => tracks, getVideoTracks: () => tracks }
++  const lastStatus = () => parent.postMessage.mock.calls.filter(([message]) => message.type === 'codex-webui:remote-state').at(-1)?.[0].status
++  act(() => Peer.latest.dispatchEvent(Object.assign(new Event('track'), { streams: [stream], track })))
++  expect(lastStatus()).toBe('connecting')
++  act(() => { Peer.latest.connectionState = 'connected'; Peer.latest.dispatchEvent(new Event('connectionstatechange')) })
++  expect(lastStatus()).toBe('connecting')
++  const video = screen.getByTestId('remote-video') as HTMLVideoElement
++  const metadata = { width: 1600, height: 1000, presentedFrames: 1, mediaTime: 0, presentationTime: 0, expectedDisplayTime: 0 } as VideoFrameCallbackMetadata
++  const oldCallback = callbacks.at(-1)
++  const firstFrame = () => {
++    if (mode === 'frame-callback') callbacks.at(-1)!(0, metadata)
++    else {
++      Object.defineProperty(video, 'readyState', { configurable: true, value: 2 })
++      Object.defineProperty(video, 'videoWidth', { configurable: true, value: 1600 })
++      Object.defineProperty(video, 'videoHeight', { configurable: true, value: 1000 })
++      fireEvent.loadedData(video)
++    }
++  }
++  act(firstFrame)
++  expect(parent.postMessage).toHaveBeenLastCalledWith({ type: 'codex-webui:remote-state', version: 1, generation: 32, status: 'connected' }, window.location.origin)
++  const nextTrack = Object.assign(new EventTarget(), { kind: 'video', readyState: 'live', stop: vi.fn() })
++  tracks = [nextTrack]
++  // rVFC also exercises a new media generation using the same stream object.
++  const nextStream = mode === 'frame-callback' ? stream : { getTracks: () => [nextTrack], getVideoTracks: () => [nextTrack] }
++  act(() => Peer.latest.dispatchEvent(Object.assign(new Event('track'), { streams: [nextStream], track: nextTrack })))
++  expect(lastStatus()).toBe('connecting')
++  if (oldCallback) { act(() => oldCallback(0, metadata)); expect(lastStatus()).toBe('connecting') }
++  act(firstFrame); expect(lastStatus()).toBe('connected')
++  fireEvent.click(screen.getByTestId('disconnect-button')); fireEvent.click(screen.getByTestId('confirm-disconnect-button'))
++  expect(lastStatus()).toBe('disconnected')
++  if (oldCallback) { act(() => oldCallback(0, metadata)); expect(lastStatus()).toBe('disconnected') }
++  view.unmount()
++})
++it('runs the real App/hook/broker bootstrap once for immediate parent intent under StrictMode', async () => {
++  window.history.replaceState({}, '', '/_remote/')
++  vi.stubEnv('VITE_SIGNALING_WS_URL', 'wss://fixture.invalid/ws')
++  for (const [name, content] of Object.entries({ 'codex-remote-context': 'real_context', 'codex-remote-csrf': 'real_csrf', 'codex-remote-generation': '31', 'codex-remote-auth-expires': String(Date.now() + 60_000) })) {
++    const node = document.createElement('meta'); node.name = name; node.content = content; document.head.append(node)
++  }
++  const parent = { postMessage: vi.fn((message: { type: string }) => {
++    if (message.type === 'codex-webui:remote-ready') intent()
++  }) }
++  function intent() {
++    window.dispatchEvent(new MessageEvent('message', { origin: window.location.origin, source: parent as unknown as Window, data: { type: 'codex-webui:remote-connect', version: 1, generation: 31 } }))
++  }
++  vi.stubGlobal('parent', parent)
++  class Socket extends EventTarget {
++    static OPEN = 1; static CLOSED = 3; static instances: Socket[] = []; readyState = 0
++    constructor(readonly url: string | URL) { super(); Socket.instances.push(this) }
++    send() {}
++    close() { this.readyState = 3; this.dispatchEvent(new Event('close')) }
++  }
++  vi.stubGlobal('WebSocket', Socket)
++  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
++    const path = new URL(String(input)).pathname
++    if (path === '/_remote/context') return new Response(null, { status: 204 })
++    return new Response(JSON.stringify(path === '/turn' ? { iceServers: [] } : { deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'fixture_ticket' }), { headers: { 'content-type': 'application/json' } })
++  })
++  vi.stubGlobal('fetch', fetcher)
++  const view = render(<StrictMode><App /></StrictMode>)
++  await vi.waitFor(() => expect(Socket.instances).toHaveLength(1))
++  act(() => { Socket.instances[0]!.readyState = 1; Socket.instances[0]!.dispatchEvent(new Event('open')); intent(); window.dispatchEvent(new Event('load')) })
++  await act(async () => { await Promise.resolve() })
++  expect(fetcher.mock.calls.filter(([input]) => new URL(String(input)).pathname === '/_remote/session/ticket')).toHaveLength(1)
++  expect(parent.postMessage.mock.calls.some(([message]) => 'status' in message && message.status === 'connected')).toBe(false)
++  view.unmount()
++  expect(Socket.instances[0]!.readyState).toBe(Socket.CLOSED)
++})
+diff --git a/apps/viewer/test/productionSession.shared.test.ts b/apps/viewer/test/productionSession.shared.test.ts
+new file mode 100644
+index 0000000..ca679f3
+--- /dev/null
++++ b/apps/viewer/test/productionSession.shared.test.ts
+@@ -0,0 +1,109 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++import { isProductionHost, requestSessionConfig, requestSessionProof } from '../src/productionSession'
++
++const proof = { deviceId: 'fixture_device', permission: 'control', sessionId: 'fixture_session', ticket: 'ram_only_proof' }
++function metadata() {
++  for (const [name, content] of Object.entries({ 'codex-remote-context': 'fixture_context', 'codex-remote-csrf': 'fixture_csrf', 'codex-remote-generation': '7', 'codex-remote-auth-expires': String(Date.now() + 60_000) })) {
++    const node = document.createElement('meta'); node.name = name; node.content = content; document.head.append(node)
++  }
++}
++function json(value: unknown, status = 200) { return new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } }) }
++beforeEach(() => { vi.stubEnv('VITE_SIGNALING_WS_URL', 'wss://pinned.example.invalid/ws'); window.history.replaceState({}, '', '/_remote/'); metadata() })
++afterEach(() => { document.head.querySelectorAll('meta[name^="codex-remote-"]').forEach(node => node.remove()); window.history.replaceState({}, '', '/'); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers() })
++
++describe('shared authentication session bootstrap', () => {
++  it('selects shared mode on localhost and calls only the broker with the exact existing contract', async () => {
++    const fetcher = vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? json({ iceServers: [{ urls: 'turns:fixture.invalid:443', username: 'fixture', credential: 'fixture' }] }) : json(proof))
++    vi.stubGlobal('fetch', fetcher)
++    expect(isProductionHost()).toBe(true)
++    const config = await requestSessionConfig('control')
++    expect(config).toMatchObject({ ...proof, webSocketUrl: 'wss://pinned.example.invalid/ws', iceServers: [{ urls: 'turns:fixture.invalid:443', username: 'fixture', credential: 'fixture' }] })
++    const [input, init] = fetcher.mock.calls[0] as unknown as [URL, RequestInit]
++    expect(input.pathname).toBe('/_remote/session/ticket')
++    expect(init.method).toBe('POST')
++    expect(JSON.parse(String(init.body))).toEqual({ permission: 'control' })
++    expect(init.headers).toMatchObject({ 'x-codex-remote-context': 'fixture_context', 'x-codex-remote-generation': '7', 'x-codex-remote-intent': 'new' })
++    expect(fetcher.mock.calls.some(([input]) => new URL(String(input)).pathname === '/session/ticket')).toBe(false)
++    expect(localStorage.length).toBe(0)
++    expect(window.location.search).toBe('')
++  })
++  it.each(['missing', 'partial', 'duplicate'])('fails closed under /_remote/ for %s metadata', async mode => {
++    if (mode !== 'duplicate') document.head.querySelectorAll('meta[name^="codex-remote-"]').forEach(node => node.remove())
++    if (mode !== 'missing') { const node = document.createElement('meta'); node.name = 'codex-remote-context'; node.content = 'partial'; document.head.append(node) }
++    const fetcher = vi.fn(async () => json(proof)); vi.stubGlobal('fetch', fetcher)
++    expect(isProductionHost()).toBe(true)
++    await expect(requestSessionConfig('control')).rejects.toMatchObject({ code: 'RESUME_PROOF_INVALID' })
++    expect(fetcher).not.toHaveBeenCalled()
++  })
++  it('refuses same-session recovery without proof before making any request', async () => {
++    const fetcher = vi.fn(async () => json(proof)); vi.stubGlobal('fetch', fetcher)
++    await expect(requestSessionConfig('control', proof.sessionId)).rejects.toMatchObject({ code: 'RESUME_PROOF_INVALID' })
++    expect(fetcher).not.toHaveBeenCalled()
++  })
++  it('carries the previous ticket only in the resume header and preserves session identity', async () => {
++    const fetcher = vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? json({ iceServers: [] }) : json({ ...proof, ticket: 'renewed_ram_proof' })); vi.stubGlobal('fetch', fetcher)
++    const config = await requestSessionConfig('control', proof.sessionId, proof.ticket)
++    expect(config.sessionId).toBe(proof.sessionId)
++    const init = (fetcher.mock.calls[0] as unknown as [unknown, RequestInit])[1]
++    expect(init.headers).toMatchObject({ 'x-mirror-resume-ticket': proof.ticket })
++    expect(init.body).toBe(JSON.stringify({ permission: 'control', sessionId: proof.sessionId }))
++    expect(String(fetcher.mock.calls[0]![0])).not.toContain(proof.ticket)
++  })
++  it.each([401, 403])('does not swallow TURN authentication failure %s into STUN fallback', async status => {
++    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? json({}, status) : json(proof)))
++    await expect(requestSessionConfig('control')).rejects.toMatchObject({ code: 'ACCESS_REAUTH_REQUIRED' })
++  })
++  it('permits STUN fallback only for a TURN service outage', async () => {
++    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? json({}, 503) : json(proof)))
++    expect((await requestSessionConfig('control')).iceServers).toEqual([])
++  })
++  it.each(['redirect-rejection', 'opaque-redirect', 'http302', 'null', 'invalid-entry', 'invalid-url', 'invalid-credential'])('fails closed for TURN %s instead of returning usable STUN config', async mode => {
++    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
++      if (new URL(String(input)).pathname !== '/turn') return json(proof)
++      if (mode === 'redirect-rejection') throw new TypeError('fetch redirect:error network error')
++      if (mode === 'http302') return new Response(null, { status: 302, headers: { location: 'https://login.invalid/' } })
++      if (mode === 'opaque-redirect') { const response = json({ iceServers: [] }); Object.defineProperty(response, 'type', { value: 'opaqueredirect' }); return response }
++      return json(mode === 'null' ? null : { iceServers: mode === 'invalid-entry' ? [null] : mode === 'invalid-url' ? [{ urls: 'https://login.invalid/' }] : [{ urls: 'turns:fixture.invalid:443', username: 7, credential: 'fixture' }] })
++    })
++    vi.stubGlobal('fetch', fetcher)
++    await expect(requestSessionConfig('control')).rejects.toThrow()
++    expect(fetcher).toHaveBeenCalledTimes(2)
++  })
++  it('rejects a permission mismatch instead of granting the requested permission', async () => {
++    vi.stubGlobal('fetch', vi.fn(async () => json({ ...proof, permission: 'view' })))
++    await expect(requestSessionConfig('control')).rejects.toThrow()
++  })
++  it('rejects an aborted late ticket before starting TURN', async () => {
++    let resolve!: (value: Response) => void
++    const fetcher = vi.fn(() => new Promise<Response>(done => { resolve = done })); vi.stubGlobal('fetch', fetcher)
++    const abort = new AbortController()
++    const request = requestSessionConfig('control', undefined, undefined, abort.signal)
++    const rejected = expect(request).rejects.toMatchObject({ name: 'AbortError' })
++    abort.abort(); resolve(json(proof)); await rejected
++    expect(fetcher).toHaveBeenCalledTimes(1)
++  })
++  it('renews only the proof and never requests TURN', async () => {
++    const fetcher = vi.fn(async (_input: RequestInfo | URL) => json({ ...proof, ticket: 'renewed' })); vi.stubGlobal('fetch', fetcher)
++    await expect(requestSessionProof('control', proof.sessionId, proof.ticket)).resolves.toEqual({ ...proof, ticket: 'renewed' })
++    expect(fetcher).toHaveBeenCalledTimes(1)
++    expect(new URL(String(fetcher.mock.calls[0]?.[0])).pathname).toBe('/_remote/session/ticket')
++  })
++  it('rejects a late TURN response after the frame metadata generation changes', async () => {
++    let release!: (value: Response) => void
++    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? new Promise<Response>(done => { release = done }) : json(proof)))
++    const request = requestSessionConfig('control')
++    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
++    document.querySelector('meta[name="codex-remote-generation"]')!.setAttribute('content', '8')
++    release(json({ iceServers: [] }))
++    await expect(request).rejects.toMatchObject({ name: 'AbortError' })
++  })
++  it('rejects a TURN result when new duplicate metadata appears while it is pending', async () => {
++    let release!: (value: Response) => void
++    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new URL(String(input)).pathname === '/turn' ? new Promise<Response>(done => { release = done }) : json(proof)))
++    const request = requestSessionConfig('control')
++    await vi.waitFor(() => expect(release).toBeTypeOf('function'))
++    document.head.append(document.querySelector('meta[name="codex-remote-context"]')!.cloneNode(true))
++    release(json({ iceServers: [] }))
++    await expect(request).rejects.toMatchObject({ name: 'AbortError' })
++  })
++})
+diff --git a/apps/viewer/test/productionSession.test.ts b/apps/viewer/test/productionSession.test.ts
+index 86e4f83..468802a 100644
+--- a/apps/viewer/test/productionSession.test.ts
++++ b/apps/viewer/test/productionSession.test.ts
+@@ -9,7 +9,9 @@ afterEach(() => {
+ function stubFetch(response: Partial<Response> & { json?: () => Promise<unknown> }) {
+   const fetchMock = vi.fn(
+     async (_input: RequestInfo | URL): Promise<Response> =>
+-      response as unknown as Response,
++      new URL(String(_input)).pathname === '/turn'
++        ? { ok: true, json: async () => ({ iceServers: [] }) } as Response
++        : response as unknown as Response,
+   )
+   vi.stubGlobal('fetch', fetchMock)
+   return fetchMock
+@@ -57,7 +59,7 @@ describe('requestSessionConfig', () => {
+       }),
+     })
+ 
+-    await requestSessionConfig('control', 'session_prod_0123456789')
++    await requestSessionConfig('control', 'session_prod_0123456789', 'prior.signed.proof')
+ 
+     const requestedUrl = new URL(String(fetchMock.mock.calls[0]![0]))
+     expect(requestedUrl.searchParams.get('resumeSessionId')).toBe(
+diff --git a/apps/viewer/test/qualityDefaults.test.ts b/apps/viewer/test/qualityDefaults.test.ts
+new file mode 100644
+index 0000000..c9c8625
+--- /dev/null
++++ b/apps/viewer/test/qualityDefaults.test.ts
+@@ -0,0 +1,30 @@
++import { act, renderHook } from '@testing-library/react'
++import { afterEach, expect, it, vi } from 'vitest'
++import { useRemoteSession } from '../src/useRemoteSession'
++
++const request = vi.hoisted(() => vi.fn())
++vi.mock('../src/productionSession', async importOriginal => ({ ...await importOriginal(), isProductionHost: () => true, requestSessionConfig: request }))
++afterEach(() => { vi.unstubAllGlobals(); localStorage.clear() })
++it('starts and reconnects with High despite a stale saved Balanced preference, while preserving manual selection', async () => {
++  localStorage.setItem('videoProfile', 'balanced')
++  const sent: unknown[] = []
++  class Socket extends EventTarget {
++    static OPEN = 1; static CLOSED = 3; static latest: Socket; readyState = 1
++    constructor() { super(); Socket.latest = this }
++    send(value: string) { sent.push(JSON.parse(value)) }
++    close() { this.readyState = 3 }
++  }
++  vi.stubGlobal('WebSocket', Socket)
++  request.mockResolvedValue({ deviceId: 'fixture_device', sessionId: 'fixture_session', permission: 'control', ticket: 'fixture', webSocketUrl: 'wss://fixture.invalid/ws' })
++  const { result, unmount } = renderHook(() => useRemoteSession())
++  expect(result.current.videoProfile).toBe('high')
++  act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++  act(() => Socket.latest.dispatchEvent(new Event('open')))
++  expect(sent[0]).toMatchObject({ payload: { videoProfile: 'high' } })
++  act(() => result.current.disconnect()); act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++  act(() => Socket.latest.dispatchEvent(new Event('open')))
++  expect(sent.at(-1)).toMatchObject({ payload: { videoProfile: 'high' } })
++  act(() => result.current.disconnect()); act(() => result.current.setVideoProfile('low'))
++  expect(result.current.videoProfile).toBe('low')
++  unmount()
++})
+diff --git a/apps/viewer/test/remoteBridge.integration.test.ts b/apps/viewer/test/remoteBridge.integration.test.ts
+new file mode 100644
+index 0000000..7aa454b
+--- /dev/null
++++ b/apps/viewer/test/remoteBridge.integration.test.ts
+@@ -0,0 +1,284 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
++
++let bridge: typeof import('../src/remoteBridge')
++function metadata(): void {
++  for (const [name, content] of Object.entries({
++    'codex-remote-context': 'private_context_test',
++    'codex-remote-csrf': 'private_csrf_test',
++    'codex-remote-generation': '9',
++    'codex-remote-auth-expires': String(Date.now() + 60_000),
++  })) {
++    const meta = document.createElement('meta')
++    meta.name = name
++    meta.content = content
++    document.head.append(meta)
++  }
++}
++const proof = { deviceId: 'device_test', permission: 'control', sessionId: 'session_test', ticket: 'private.signed.ticket' }
++const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
++beforeEach(async () => {
++  vi.resetModules()
++  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
++  bridge = await import('../src/remoteBridge')
++})
++afterEach(() => {
++  bridge?.disposeRemoteBridge()
++  document.head.querySelectorAll('meta[name^="codex-remote-"]').forEach(meta => meta.remove())
++  vi.restoreAllMocks()
++  vi.unstubAllGlobals()
++  vi.useRealTimers()
++})
++
++describe('first-party remote bridge boundaries', () => {
++  it('rejects a response beyond its absolute deadline even if the timeout callback was delayed', async () => {
++    metadata()
++    let tick = 0
++    vi.spyOn(performance, 'now').mockImplementation(() => tick)
++    vi.stubGlobal('fetch', vi.fn(async () => { tick = 10_001; return json(proof) }))
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_UNAVAILABLE', status: 504 })
++  })
++  it('does not allow the integrated API helper to run without metadata', async () => {
++    const fetcher = vi.fn()
++    vi.stubGlobal('fetch', fetcher)
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_CONTEXT_INVALID' })
++    expect(fetcher).not.toHaveBeenCalled()
++  })
++
++  it('rejects duplicate bootstrap metadata rather than selecting an arbitrary context', async () => {
++    metadata()
++    const duplicate = document.querySelector('meta[name="codex-remote-context"]')!.cloneNode(true)
++    document.head.append(duplicate)
++    const fetcher = vi.fn()
++    vi.stubGlobal('fetch', fetcher)
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_CONTEXT_INVALID' })
++    expect(fetcher).not.toHaveBeenCalled()
++  })
++
++  it('bounds JSON requests and resume proof headers before making a network request', async () => {
++    metadata()
++    const fetcher = vi.fn()
++    vi.stubGlobal('fetch', fetcher)
++    await expect(bridge.requestRemoteSessionTicket('control', 's'.repeat(4096), 'proof')).rejects.toMatchObject({ code: 'REMOTE_REQUEST_INVALID' })
++    await expect(bridge.requestRemoteSessionTicket('control', 'session_test', 'p'.repeat(4097))).rejects.toMatchObject({ code: 'REMOTE_REQUEST_INVALID' })
++    await expect(bridge.requestRemoteSessionTicket('control', 'session_test', 'é'.repeat(3000))).rejects.toMatchObject({ code: 'REMOTE_REQUEST_INVALID' })
++    expect(fetcher).not.toHaveBeenCalled()
++  })
++
++  it('uses one request identity per operation and never replays an unknown POST failure', async () => {
++    metadata()
++    const identity = vi.spyOn(crypto, 'randomUUID')
++    const fetcher = vi.fn(async () => { throw new Error('private response URL must not escape') })
++    vi.stubGlobal('fetch', fetcher)
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_UNAVAILABLE' })
++    expect(fetcher).toHaveBeenCalledTimes(1)
++    expect(identity).toHaveBeenCalledTimes(1)
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.not.toThrow('private response URL')
++    expect(fetcher).toHaveBeenCalledTimes(2)
++    expect(identity).toHaveBeenCalledTimes(2)
++  })
++
++  it('rejects a concurrent ticket exchange rather than sharing a response between operations', async () => {
++    metadata()
++    let finish!: (response: Response) => void
++    const fetcher = vi.fn(() => new Promise<Response>(resolve => { finish = resolve }))
++    vi.stubGlobal('fetch', fetcher)
++    const first = bridge.requestRemoteSessionTicket('control')
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_BUSY' })
++    finish(json(proof))
++    await expect(first).resolves.toEqual(proof)
++    expect(fetcher).toHaveBeenCalledTimes(1)
++  })
++
++  it('aborts pending headers immediately on caller abort even if fetch ignores its signal', async () => {
++    metadata()
++    let finish!: (response: Response) => void
++    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { finish = resolve })))
++    const abort = new AbortController()
++    const result = bridge.requestRemoteSessionTicket('control', undefined, undefined, abort.signal)
++    abort.abort()
++    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
++    finish(json(proof))
++  })
++
++  it('observes a fetch rejection when caller cancellation happens synchronously at the header boundary', async () => {
++    metadata()
++    const abort = new AbortController()
++    vi.stubGlobal('fetch', vi.fn(() => {
++      abort.abort()
++      return Promise.reject(new Error('synthetic private fetch detail'))
++    }))
++    await expect(bridge.requestRemoteSessionTicket('control', undefined, undefined, abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
++    // Let the runtime report any unobserved network promise rejection.
++    await new Promise(resolve => setTimeout(resolve, 0))
++  })
++
++  it('bounds a stalled operation at ten seconds without replaying its unknown POST result', async () => {
++    vi.useFakeTimers()
++    metadata()
++    const fetcher = vi.fn(() => new Promise<Response>(() => {}))
++    vi.stubGlobal('fetch', fetcher)
++    const outcome = expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_UNAVAILABLE', remoteStatus: 'ticket-error', status: 504 })
++    await vi.advanceTimersByTimeAsync(10_000)
++    await outcome
++    expect(fetcher).toHaveBeenCalledTimes(1)
++    expect(vi.getTimerCount()).toBe(0)
++  })
++
++  it('aborts a stalled streamed body immediately and cancels its reader', async () => {
++    metadata()
++    const cancel = vi.fn()
++    let reading!: () => void
++    const entered = new Promise<void>(resolve => { reading = resolve })
++    const body = new ReadableStream<Uint8Array>({ pull() { reading() }, cancel }, { highWaterMark: 0 })
++    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, { headers: { 'content-type': 'application/json' } })))
++    const abort = new AbortController()
++    const result = bridge.requestRemoteSessionTicket('control', undefined, undefined, abort.signal)
++    await entered
++    abort.abort()
++    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
++    expect(cancel).toHaveBeenCalledTimes(1)
++  })
++
++  it.each(['pagehide', 'dispose'] as const)('closes only the current context with keepalive and aborts pending operations on %s', async trigger => {
++    metadata()
++    let pendingSignal: AbortSignal | null = null
++    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
++      if (init?.method === 'DELETE') return new Response(null, { status: 204 })
++      pendingSignal = init?.signal ?? null
++      return await new Promise<Response>(() => {})
++    })
++    vi.stubGlobal('fetch', fetcher)
++    const result = bridge.requestRemoteSessionTicket('control')
++    if (trigger === 'pagehide') window.dispatchEvent(new Event('pagehide'))
++    else bridge.disposeRemoteBridge()
++    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
++    expect((pendingSignal as AbortSignal | null)?.aborted).toBe(true)
++    expect(fetcher).toHaveBeenCalledTimes(2)
++    const [url, init] = fetcher.mock.calls[1]!
++    expect(String(url)).toBe(`${window.location.origin}/_remote/context`)
++    expect(init).toMatchObject({ method: 'DELETE', keepalive: true, credentials: 'same-origin', cache: 'no-store', redirect: 'error' })
++    const headers = new Headers(init?.headers)
++    expect(headers.get('x-codex-remote-context')).toBe('private_context_test')
++    expect(headers.get('x-codex-remote-csrf')).toBe('private_csrf_test')
++    expect(headers.get('x-codex-remote-generation')).toBe('9')
++    expect(headers.has('authorization')).toBe(false)
++    bridge.disposeRemoteBridge()
++    expect(fetcher).toHaveBeenCalledTimes(2)
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_CONTEXT_CLOSED' })
++  })
++
++  it('cancels the unread response without waiting when bootstrap metadata changed before headers were accepted', async () => {
++    metadata()
++    let finish!: (response: Response) => void
++    const cancel = vi.fn(() => new Promise<void>(() => {}))
++    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { finish = resolve })))
++    const result = bridge.requestRemoteSessionTicket('control')
++    document.querySelector('meta[name="codex-remote-generation"]')!.setAttribute('content', '10')
++    finish(new Response(new ReadableStream<Uint8Array>({ cancel }), { headers: { 'content-type': 'application/json' } }))
++    await expect(result).rejects.toMatchObject({ name: 'AbortError' })
++    expect(cancel).toHaveBeenCalledTimes(1)
++  })
++
++  it('publishes only generation and a fixed status to the exact current origin when framed', async () => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    bridge.publishRemoteSessionState('online', false, null)
++    bridge.publishRemoteSessionState('control-active', false, null)
++    bridge.publishRemoteSessionState('offline', false, null)
++    expect(postMessage.mock.calls).toEqual([
++      [{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'connecting' }, window.location.origin],
++      [{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'connected' }, window.location.origin],
++      [{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'disconnected' }, window.location.origin],
++    ])
++    const serialized = JSON.stringify(postMessage.mock.calls)
++    for (const secret of ['private_context_test', 'private_csrf_test', 'private.signed.ticket', 'device_test', 'session_test']) expect(serialized).not.toContain(secret)
++  })
++
++  it('keeps the observed healthy transport connected throughout proof-only renewal', async () => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    vi.stubGlobal('fetch', vi.fn(async () => json(proof)))
++    bridge.publishRemoteSessionState('control-active', false, null)
++    postMessage.mockClear()
++    await expect(bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')).resolves.toEqual(proof)
++    expect(postMessage).not.toHaveBeenCalled()
++  })
++
++  it('does not infer any transport connection from successful initial or resumed ticket issuance', async () => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    vi.stubGlobal('fetch', vi.fn(async () => json(proof)))
++    await bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')
++    expect(postMessage).not.toHaveBeenCalled()
++    await bridge.requestRemoteSessionTicket('control')
++    expect(postMessage.mock.calls).toEqual([
++      [{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'connecting' }, window.location.origin],
++    ])
++  })
++
++  it('restores the last observed transport only after a transient failure has successfully renewed', async () => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    let finish!: (response: Response) => void
++    const fetcher = vi.fn()
++      .mockResolvedValueOnce(json({ code: 'ACCESS_VERIFIER_UNAVAILABLE' }, 503))
++      .mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve }))
++    vi.stubGlobal('fetch', fetcher)
++    bridge.publishRemoteSessionState('control-active', false, null)
++    await expect(bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')).rejects.toMatchObject({ remoteStatus: 'ticket-error' })
++    const renewal = bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')
++    const duringRenewal = postMessage.mock.calls.at(-1)
++    finish(json(proof))
++    await renewal
++    expect(duringRenewal).toEqual([{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'ticket-error' }, window.location.origin])
++    bridge.publishRemoteSessionState('control-active', false, 'stale localized ticket failure')
++    expect(postMessage.mock.calls.map(([message]) => message.status)).toEqual(['connected', 'ticket-error', 'connected'])
++  })
++
++  it('uses the most recent observed transport status when a proof succeeds after transport changed', async () => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    let finish!: (response: Response) => void
++    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { finish = resolve })))
++    bridge.publishRemoteSessionState('control-active', false, null)
++    const renewal = bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')
++    bridge.publishRemoteSessionState('offline', false, null)
++    finish(json(proof))
++    await renewal
++    expect(postMessage.mock.calls.map(([message]) => message.status)).toEqual(['connected', 'disconnected'])
++  })
++
++  it.each([
++    [401, {}, 'auth-required'], [403, {}, 'permission-denied'],
++    [409, { code: 'REMOTE_NEW_SESSION_REQUIRED' }, 'new-session-required'],
++    [503, { code: 'ACCESS_VERIFIER_UNAVAILABLE' }, 'ticket-error'],
++  ] as const)('preserves a safe denial status %s through the App offline error update', async (status, payload, expected) => {
++    metadata()
++    const postMessage = vi.fn()
++    vi.stubGlobal('parent', { postMessage })
++    vi.stubGlobal('fetch', vi.fn(async () => json(payload, status)))
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toThrow()
++    bridge.publishRemoteSessionState('offline', false, 'localized viewer error')
++    expect(postMessage).toHaveBeenLastCalledWith({ type: 'codex-webui:remote-state', version: 1, generation: 9, status: expected }, window.location.origin)
++  })
++
++  it.each([500, 503, 504])('does not let a proof-like error body turn temporary %s unavailability into an auth denial', async status => {
++    metadata()
++    vi.stubGlobal('fetch', vi.fn(async () => json({ code: 'RESUME_PROOF_INVALID' }, status)))
++    await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_UNAVAILABLE', remoteStatus: 'ticket-error', status })
++  })
++
++  it('does not message an unframed or standalone parent', () => {
++    const postMessage = vi.spyOn(window, 'postMessage')
++    bridge.publishRemoteSessionState('control-active', false, null)
++    expect(postMessage).not.toHaveBeenCalled()
++    metadata()
++    bridge.publishRemoteSessionState('control-active', false, null)
++    expect(postMessage).not.toHaveBeenCalled()
++  })
++})
+diff --git a/apps/viewer/test/useRemoteSession.test.tsx b/apps/viewer/test/useRemoteSession.test.tsx
+index 3b70596..78003c6 100644
+--- a/apps/viewer/test/useRemoteSession.test.tsx
++++ b/apps/viewer/test/useRemoteSession.test.tsx
+@@ -10,10 +10,13 @@ import {
+ } from '../src/useRemoteSession'
+ 
+ const requestSessionConfig = vi.hoisted(() => vi.fn())
++const requestSessionProof = vi.hoisted(() => vi.fn())
+ 
+-vi.mock('../src/productionSession', () => ({
++vi.mock('../src/productionSession', async importOriginal => ({
++  ...await importOriginal<typeof import('../src/productionSession')>(),
+   isProductionHost: () => true,
+   requestSessionConfig,
++  requestSessionProof,
+ }))
+ 
+ class FakeWebSocket extends EventTarget {
+@@ -117,12 +120,41 @@ class ConnectedPeer extends OfferFailingPeerConnection {
+   }
+ }
+ 
++function keepControlPongs(): void {
++  const original = FakeDataChannel.prototype.send
++  vi.spyOn(FakeDataChannel.prototype, 'send').mockImplementation(function (this: FakeDataChannel, data) {
++    original.call(this, data)
++    if (typeof data !== 'string') return
++    const message = JSON.parse(data)
++    if (message.event === 'session.ping') this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ ...message, event: 'session.pong' }) }))
++  })
++}
++async function activateSession(result: { current: ReturnType<typeof useRemoteSession> }) {
++  act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++  const socket = FakeWebSocket.instances.at(-1)!
++  act(() => socket.open())
++  await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 600_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++  const peer = ConnectedPeer.latest
++  act(() => {
++    peer.connectionState = 'connected'; peer.channels[0]!.readyState = 'open'; peer.channels[0]!.dispatchEvent(new Event('open'))
++    peer.dispatchEvent(videoTrackEvent())
++  })
++  return { socket, peer }
++}
++
++function videoTrackEvent(readyState: MediaStreamTrackState = 'live', stop = vi.fn()) {
++  const track = Object.assign(new EventTarget(), { kind: 'video', readyState, stop })
++  const stream = { getTracks: () => [track], getVideoTracks: () => [track] }
++  return Object.assign(new Event('track'), { streams: [stream], track })
++}
++
+ describe('useRemoteSession connection establishment watchdog', () => {
+   beforeEach(() => {
+     vi.useFakeTimers()
+     FakeWebSocket.instances = []
+     vi.stubGlobal('WebSocket', FakeWebSocket)
+     requestSessionConfig.mockReset()
++    requestSessionProof.mockReset()
+     requestSessionConfig.mockResolvedValue({
+       deviceId: 'device_0123456789abcdef',
+       iceServers: [],
+@@ -133,14 +165,297 @@ describe('useRemoteSession connection establishment watchdog', () => {
+   })
+ 
+   afterEach(() => {
++    vi.restoreAllMocks()
+     vi.unstubAllGlobals()
+     vi.useRealTimers()
+   })
+ 
+-  it('starts with the balanced video profile selected', () => {
++  it('starts with the High video profile selected', () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++
++    expect(result.current.videoProfile).toBe('high')
++    unmount()
++  })
++
++  it.each(['new', 'connecting'])('keeps live track metadata inactive until the current peer connects (%s)', async state => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances[0]!
++    act(() => socket.open())
++    await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 600_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++    const peer = ConnectedPeer.latest
++    act(() => {
++      peer.connectionState = state as RTCPeerConnectionState
++      peer.channels[0]!.readyState = 'open'; peer.channels[0]!.dispatchEvent(new Event('open'))
++      peer.dispatchEvent(videoTrackEvent())
++    })
++    expect(result.current.connectionState).toBe('negotiating')
++    expect(result.current.isControlActive).toBe(false)
++    act(() => { peer.connectionState = 'connected'; peer.dispatchEvent(new Event('connectionstatechange')) })
++    expect(result.current.connectionState).toBe('control-active')
++    unmount()
++  })
++
++  it('never activates an ended track even on a connected peer', async () => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    await activateSession(result)
++    // Start this assertion in a fresh media cycle rather than reusing an active track.
++    act(() => result.current.disconnect())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances.at(-1)!
++    act(() => socket.open())
++    await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 600_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++    const peer = ConnectedPeer.latest
++    act(() => { peer.connectionState = 'connected'; peer.dispatchEvent(videoTrackEvent('ended')) })
++    expect(result.current.connectionState).toBe('negotiating')
++    expect(result.current.mediaStream).toBeNull()
++    unmount()
++  })
++
++  it('resumes an automatic transport recovery with the same session and proof, never as a new session', async () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    act(() => FakeWebSocket.instances[0]!.close())
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    expect(requestSessionConfig.mock.calls[1]).toEqual(['control', 'session_0123456789abcdef', 'ticket', expect.any(AbortSignal)])
++    unmount()
++  })
++
++  it('does not let an old socket close enqueue another issuance after explicit disconnect', async () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances[0]!
++    act(() => result.current.disconnect()); act(() => socket.dispatchEvent(new Event('close')))
++    await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    unmount()
++  })
++
++  it('limits a transport recovery episode to three same-session attempts and leaves manual reconnect available', async () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    for (let attempt = 0; attempt < 5; attempt++) {
++      act(() => FakeWebSocket.instances.at(-1)!.close())
++      await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    }
++    expect(requestSessionConfig).toHaveBeenCalledTimes(4)
++    expect(requestSessionConfig.mock.calls.slice(1).every(call => call[1] === 'session_0123456789abcdef' && call[2] === 'ticket')).toBe(true)
++    expect(result.current.canRetry).toBe(true)
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    expect(requestSessionConfig.mock.calls.at(-1)?.[1]).toBeUndefined()
++    unmount()
++  })
++
++  it.each(['RESUME_PROOF_INVALID', 'ACCESS_REAUTH_REQUIRED'])('stops %s recovery without replay and allows only an explicit reconnect', async code => {
++    const { SessionTicketError } = await import('../src/productionSession')
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    requestSessionConfig.mockRejectedValueOnce(new SessionTicketError(code as 'RESUME_PROOF_INVALID'))
++    act(() => FakeWebSocket.instances[0]!.close())
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(2)
++    expect(result.current.canRetry).toBe(true)
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(3)
++    unmount()
++  })
++
++  it('does not automatically replay an unknown issuance failure during recovery', async () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    requestSessionConfig.mockRejectedValueOnce(new TypeError('lost response'))
++    act(() => FakeWebSocket.instances[0]!.close())
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(2)
++    unmount()
++  })
++
++  it('does not issue a delayed recovery after its 30 second absolute window', async () => {
++    let tick = 0
++    vi.spyOn(performance, 'now').mockImplementation(() => tick)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    act(() => FakeWebSocket.instances[0]!.close())
++    tick = 30_001
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    expect(result.current.canRetry).toBe(true)
++    unmount(); vi.restoreAllMocks()
++  })
++
++  it('ends an unfinished recovered socket at the absolute 30 second episode deadline', async () => {
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    act(() => FakeWebSocket.instances[0]!.close())
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    const pending = FakeWebSocket.instances[1]!
++    act(() => vi.advanceTimersByTime(28_001))
++    expect(pending.readyState).toBe(FakeWebSocket.CLOSED)
++    expect(result.current.errorMessage).toContain('자동 복구')
++    act(() => pending.open())
++    expect(result.current.connectionState).toBe('offline')
++    expect(result.current.canRetry).toBe(true)
++    unmount()
++  })
++
++  it.each(['session.accept', 'track', 'connected'])('rejects late %s success past the monotonic recovery deadline before its timer fires', async event => {
++    let tick = 0; vi.spyOn(performance, 'now').mockImplementation(() => tick)
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    const { socket, peer } = await activateSession(result)
++    act(() => socket.close())
++    tick = 2_000
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    const recovered = FakeWebSocket.instances[1]!
++    act(() => recovered.open())
++    tick = 30_001
++    await act(async () => {
++      if (event === 'session.accept') recovered.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 60_000 }, sequence: 2, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 }))
++      else if (event === 'track') peer.dispatchEvent(videoTrackEvent())
++      else peer.dispatchEvent(new Event('connectionstatechange'))
++      await Promise.resolve()
++    })
++    expect(result.current.connectionState).toBe('offline')
++    expect(result.current.errorMessage).toContain('자동 복구')
++    expect(recovered.readyState).toBe(FakeWebSocket.CLOSED)
++    expect(peer.connectionState).toBe('closed')
++    unmount()
++  })
++
++  it('releases the received track, peer, sockets and timers on unmount without a host action', async () => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances[0]!
++    act(() => socket.open())
++    await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 60_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++    const peer = ConnectedPeer.latest
++    const stop = vi.fn()
++    act(() => peer.dispatchEvent(videoTrackEvent('live', stop)))
++    unmount()
++    expect(stop).toHaveBeenCalledTimes(1)
++    expect(peer.connectionState).toBe('closed')
++    expect(socket.readyState).toBe(FakeWebSocket.CLOSED)
++    expect(vi.getTimerCount()).toBe(0)
++  })
++
++  it('cancels the pending ICE gathering wait when the viewer unmounts', async () => {
++    class GatheringPeer extends ConnectedPeer { override iceGatheringState: RTCIceGatheringState = 'gathering' }
++    vi.stubGlobal('RTCPeerConnection', GatheringPeer)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances[0]!
++    act(() => socket.open())
++    await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 60_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++    unmount()
++    expect(vi.getTimerCount()).toBe(0)
++  })
++
++  it('renews the active proof in RAM and uses that proof for the next same-session recovery', async () => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    const originalSend = FakeDataChannel.prototype.send
++    vi.spyOn(FakeDataChannel.prototype, 'send').mockImplementation(function (this: FakeDataChannel, data) {
++      originalSend.call(this, data)
++      if (typeof data !== 'string') return
++      const message = JSON.parse(data)
++      if (message.event === 'session.ping') this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ ...message, event: 'session.pong' }) }))
++    })
++    requestSessionProof.mockResolvedValue({ deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'renewed_ram_proof' })
+     const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    const socket = FakeWebSocket.instances[0]!
++    act(() => socket.open())
++    await act(async () => { socket.message(JSON.stringify({ payload: { permission: 'control', expiresAt: Date.now() + 600_000 }, sequence: 1, sessionId: 'session_0123456789abcdef', type: 'session.accept', version: 1 })); await Promise.resolve(); await Promise.resolve() })
++    const peer = ConnectedPeer.latest
++    act(() => {
++      peer.connectionState = 'connected'; peer.channels[0]!.readyState = 'open'; peer.channels[0]!.dispatchEvent(new Event('open'))
++      peer.dispatchEvent(videoTrackEvent())
++    })
++    await act(async () => { vi.advanceTimersByTime(120_000); await Promise.resolve(); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    expect(requestSessionProof).toHaveBeenCalledWith('control', 'session_0123456789abcdef', 'ticket', expect.any(AbortSignal))
++    act(() => socket.close())
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    expect(requestSessionConfig.mock.calls.at(-1)).toEqual(['control', 'session_0123456789abcdef', 'renewed_ram_proof', expect.any(AbortSignal)])
++    const replacement = FakeWebSocket.instances.at(-1)!
++    act(() => replacement.open())
++    const previousCount = requestSessionConfig.mock.calls.length
++    act(() => socket.dispatchEvent(new Event('close')))
++    await act(async () => { vi.advanceTimersByTime(1_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(previousCount)
++    expect(result.current.connectionState).toBe('control-active')
++    unmount()
++  })
+ 
+-    expect(result.current.videoProfile).toBe('balanced')
++  it.each(['success', 'early-success', 'auth', 'proof', 'unknown', 'disconnect', 'unmount'])('serializes an in-flight renewal and signaling recovery: %s', async outcome => {
++    const { SessionTicketError } = await import('../src/productionSession')
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer); keepControlPongs()
++    let resolve!: (value: unknown) => void; let reject!: (error: Error) => void
++    requestSessionProof.mockReturnValueOnce(new Promise((yes, no) => { resolve = yes; reject = no }))
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    const { socket, peer } = await activateSession(result)
++    await act(async () => { vi.advanceTimersByTime(120_000); await Promise.resolve() })
++    const signal = requestSessionProof.mock.calls[0]![3] as AbortSignal
++    act(() => socket.close())
++    if (outcome === 'early-success') await act(async () => {
++      resolve({ deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'coalesced_proof' })
++      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
++    })
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve(); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    expect(signal.aborted).toBe(false)
++    if (outcome === 'disconnect') act(() => result.current.disconnect())
++    if (outcome === 'unmount') unmount()
++    await act(async () => {
++      if (outcome === 'auth' || outcome === 'proof') reject(new SessionTicketError(outcome === 'auth' ? 'ACCESS_REAUTH_REQUIRED' : 'RESUME_PROOF_INVALID'))
++      else if (outcome === 'unknown') reject(new TypeError('unknown renewal outcome'))
++      else resolve({ deviceId: 'device_0123456789abcdef', permission: 'control', sessionId: 'session_0123456789abcdef', ticket: 'coalesced_proof' })
++      await Promise.resolve(); await Promise.resolve(); await Promise.resolve()
++    })
++    if (outcome === 'success' || outcome === 'early-success') {
++      expect(FakeWebSocket.instances).toHaveLength(2)
++      expect(String(FakeWebSocket.instances[1]!.url)).toContain('ticket=coalesced_proof')
++      expect(peer.connectionState).toBe('connected')
++      expect(result.current.connectionState).toBe('control-active')
++    } else {
++      await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++      expect(FakeWebSocket.instances).toHaveLength(1)
++      expect(peer.connectionState).toBe('closed')
++    }
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    expect(requestSessionProof).toHaveBeenCalledTimes(1)
++    unmount()
++  })
++
++  it('does not start full transport recovery while a cancelled renewal outcome is unknown', async () => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer); keepControlPongs()
++    requestSessionProof.mockReturnValueOnce(new Promise(() => {}))
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    const { peer } = await activateSession(result)
++    await act(async () => { vi.advanceTimersByTime(120_000); await Promise.resolve() })
++    act(() => { peer.connectionState = 'failed'; peer.dispatchEvent(new Event('connectionstatechange')) })
++    await act(async () => { vi.advanceTimersByTime(2_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    expect(result.current.canRetry).toBe(true)
++    unmount()
++  })
++
++  it('aborts a cancelled issuance and ignores its late result after a newer cycle starts', async () => {
++    let finish!: (value: unknown) => void
++    requestSessionConfig.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    act(() => result.current.connect())
++    const signal = requestSessionConfig.mock.calls[0]![3] as AbortSignal
++    act(() => result.current.disconnect())
++    expect(signal.aborted).toBe(true)
++    act(() => result.current.connect()); await act(async () => { await Promise.resolve() })
++    await act(async () => { finish({ deviceId: 'old', sessionId: 'old', ticket: 'old', webSocketUrl: 'wss://old.invalid/ws' }); await Promise.resolve() })
++    expect(FakeWebSocket.instances).toHaveLength(1)
++    expect(String(FakeWebSocket.instances[0]!.url)).not.toContain('old.invalid')
+     unmount()
+   })
+ 
+@@ -169,7 +484,7 @@ describe('useRemoteSession connection establishment watchdog', () => {
+       expect(captured?.iceTransportPolicy).toBe(trial?'relay':undefined)
+       expect(captured?.iceServers).toEqual(trial?[{...iceServers[0],urls:[iceServers[0]!.urls[1]]}]:[
+         {urls:'stun:stun.cloudflare.com:3478'},...iceServers])
+-      expect(result.current.videoProfile).toBe('balanced')
++      expect(result.current.videoProfile).toBe('high')
+     } finally { unmount();window.history.replaceState({},'','/') }
+   })
+ 
+@@ -192,7 +507,7 @@ describe('useRemoteSession connection establishment watchdog', () => {
+       peer.connectionState = 'connected'
+       control.readyState = 'open'
+       control.dispatchEvent(new Event('open'))
+-      peer.dispatchEvent(Object.assign(new Event('track'), { streams: [{}] }))
++      peer.dispatchEvent(videoTrackEvent())
+     })
+     expect(result.current.isControlActive).toBe(true)
+     control.sent.length = 0
+@@ -263,7 +578,7 @@ describe('useRemoteSession connection establishment watchdog', () => {
+     act(() => {
+       peer.connectionState = 'connected'
+       control.readyState = 'open';control.dispatchEvent(new Event('open'))
+-      peer.dispatchEvent(Object.assign(new Event('track'), { streams: [{}] }))
++      peer.dispatchEvent(videoTrackEvent())
+       textChannel.readyState = 'open';textChannel.dispatchEvent(new Event('open'))
+     })
+     expect(result.current.canSendClipboardText).toBe(true)
+@@ -289,17 +604,19 @@ describe('useRemoteSession connection establishment watchdog', () => {
+     unmount()
+   })
+ 
+-  it('also bounds a production ticket request that never settles', () => {
++  it('bounds an unknown issuance outcome without automatically requesting a replacement', async () => {
+     requestSessionConfig.mockReturnValue(new Promise(() => undefined))
+     const { result, unmount } = renderHook(() => useRemoteSession())
+ 
+     act(() => result.current.connect())
+-    act(() => vi.advanceTimersByTime(CONNECTION_ESTABLISHMENT_TIMEOUT_MS))
++    await act(async () => { vi.advanceTimersByTime(10_000); await Promise.resolve() })
+ 
+     expect(result.current.connectionState).toBe('offline')
+-    expect(result.current.errorMessage).toContain('30초')
++    expect(result.current.errorMessage).toContain('자동 발급')
+     expect(result.current.canRetry).toBe(true)
+     expect(FakeWebSocket.instances).toHaveLength(0)
++    await act(async () => { vi.advanceTimersByTime(60_000); await Promise.resolve() })
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
+     unmount()
+   })
+ 

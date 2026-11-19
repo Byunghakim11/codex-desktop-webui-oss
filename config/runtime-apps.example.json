@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "apps": {
+    "mirror": { "label": "My Mirror Computer", "url": "" },
+    "hermes": { "label": "Hermes WebUI", "url": "" },
+    "opencodex": { "label": "OpenCodex", "url": "" }
+  },
+  "sites": []
+}

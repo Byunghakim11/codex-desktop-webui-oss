@@ -7,7 +7,7 @@ import { createWorkspacePanel } from "../public/workspace-panel.js";
 function fixture() {
   const doc={activeElement:null,listeners:{},addEventListener(k,fn){this.listeners[k]=fn;},querySelector(){return this.modal||null;},createElement(tag){return new Element(tag);},createTextNode(value){return {textContent:String(value)};}};
   class Element {
-    constructor(tag){this.tag=tag;this.ownerDocument=doc;this.children=[];this.attrs={};this.dataset={};this.listeners={};this.style={setProperty(){}};this.classList={toggle(){}};this.value="";}
+    constructor(tag){this.tag=tag;this.ownerDocument=doc;this.children=[];this.attrs={};this.dataset={};this.listeners={};this.style={setProperty(){}};this.classList={toggle(){},add(){},remove(){}};this.value="";}
     set textContent(value){this.children=[];this.content=String(value);} get textContent(){return this.children.length?this.children.map(x=>x.textContent).join(""):this.content||"";}
     append(...items){this.children.push(...items);for(const node of items)node.parentElement=this;}
     replaceChildren(...items){this.children=[];this.content="";this.append(...items);}
@@ -79,4 +79,13 @@ test("workspace text tools expire on close and native dialogs consume Escape fir
   f.doc.modal={};f.doc.listeners.keydown({key:"Escape",preventDefault(){throw new Error("Files consumed a modal Escape");}});assert.equal(view.focusTextSearch(),true);
   f.doc.modal=null;view.close();assert.equal(view.focusTextSearch(),false);assert.equal(view.focusTextLine(),false);assert.equal(view.focusPdfPage(),false);
   copy.click();assert.equal(copies.length,1);
+});
+test("workbook preview limits preserve the independently authorized original download",async t=>{
+  const old=globalThis.matchMedia;globalThis.matchMedia=()=>({matches:false,addEventListener(){}});t.after(()=>{globalThis.matchMedia=old;});
+  const f=fixture(),panel=f.container,toggle=f.doc.createElement("button"),shell=f.doc.createElement("div");
+  const client={async get(action){if(action==="workbook")throw Object.assign(Error("WORKBOOK_LIMIT"),{code:"WORKBOOK_LIMIT",status:413});return {context:{threadId:"A",rootName:"fixture",rootRevision:"R"},entries:[{path:"book.xlsx",name:"book.xlsx",kind:"file"}]};},async openPreview(){return {kind:"workbook",version:"v1",size:10,downloadAllowed:true};},downloadUrl(){return "/api/project-files/download?fixture=1";}};
+  const view=createWorkspacePanel({panel,toggle,shell,client,t:key=>key,document:f.doc});view.setContext({threadId:"A"});view.setConnected(true);toggle.click();await tick();
+  panel.querySelectorAll('[role="treeitem"]')[0].click();await tick();
+  assert.ok(panel.querySelectorAll("*").some(node=>node.className==="file-download"&&node.href==="/api/project-files/download?fixture=1"));
+  assert.ok(panel.textContent.includes("workbook.previewUnavailable"));
 });

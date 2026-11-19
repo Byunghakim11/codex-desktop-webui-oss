@@ -16,3 +16,10 @@ This project is not officially affiliated with, sponsored by, or endorsed by the
 ## Immediate upstream
 
 This public distribution also derives from the MIT-licensed DusuWorks/codex-webui project: https://github.com/DusuWorks/codex-webui. Its Codex WebUI contributor copyright notice is retained in LICENSE. Private deployment history is not part of this distribution.
+
+## Optional remote viewer
+
+The source patches in `integrations/mmc-colleague/` modify My Mirror Computer,
+which is distributed under Apache-2.0. The original license and copyright
+notice are included there. The WebUI's MIT license continues to apply to its
+own code.

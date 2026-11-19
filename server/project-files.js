@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { acquireFileLease } from "./file-lease.js";
 import { searchProjectFiles, recordedArtifacts } from "./project-file-discovery.js";
 import { FILE_LIMITS as limits, fileError, safeRelativePath, hiddenProjectPath, restrictedProjectRoot, isTextFile, rasterInfo, pdfPreviewInfo } from "./file-preview-policy.js";
+import { fileVersion } from "./download-snapshots.js";
 
 // realpath yields stored component casing. NTFS can distinguish case-only
 // siblings, so path.relative()'s Windows case folding is not an auth check.
@@ -133,6 +134,8 @@ export class ProjectFiles {
       const head=Buffer.alloc(Math.min(size,65536)); const {bytesRead}=await opened.handle.read(head,0,head.length,0);
       checkAbort(signal);
       const raster=rasterInfo(head.subarray(0,bytesRead));
+      if(/\.xlsx$/i.test(name))return {...metadata,kind:"workbook",version:fileVersion(opened.stat),reason:null};
+      if(/\.(xls|xlsb|xlsm)$/i.test(name))return {...metadata,reason:"WORKBOOK_UNSUPPORTED"};
       const pdf=pdfPreviewInfo(head.subarray(0,bytesRead),size);if(pdf)return {...metadata,...pdf,reason:null};
       if(raster&&size<=limits.imageBytes) return {...metadata,...raster,kind:"image",reason:null};
       if(!isTextFile(name)) return metadata;

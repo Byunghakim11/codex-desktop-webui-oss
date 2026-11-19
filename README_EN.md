@@ -16,6 +16,13 @@ This is an unofficial MIT derivative of [DusuWorks/codex-webui](https://github.c
 - Directory-scoped device tokens and optional Cloudflare Tunnel + Access authentication.
 - Optional user-configured companion links, with no preset destinations.
 
+### New in 0.3.2
+
+- Load recent conversations from the index first, with a fallback to the regular query.
+- Preview XLSX sheets and insert selected cells into an unsent draft. Drop supported attachments into the chat area.
+- The optional [MMC integration](integrations/mmc-colleague/README.md) offers a save-location picker for incoming files in supported browsers.
+- Companion links accept browser preferences or operator configuration. The [example configuration](config/runtime-apps.example.json) contains no destinations.
+
 ### New in 0.2.0
 
 - Conversation, message and file context menus; conversation favorites, message bookmarks and a per-project new-chat `+`.
@@ -55,7 +62,7 @@ The bridge automatically owns one WebUI. Do not start a duplicate server. QR cod
 
 Use a separate directory-scoped token per device on a trusted LAN. For internet access, configure HTTPS and an independent identity layer using the [remote-access guide](docs/REMOTE_ACCESS.md). That guide uses reserved examples, not a ready-made hosted service.
 
-Open Tools for conversation actions and the Files edge tab for the right drawer. Outside text inputs, Ctrl/Cmd+K opens the command palette and ? shows help. Configure or clear optional external links in the Apps menu; destinations are local browser preferences and require their own sign-in.
+Open Tools for conversation actions and the Files edge tab for the right drawer. Outside text inputs, Ctrl/Cmd+K opens the command palette and ? shows help. Configure or clear optional external links in the Apps menu. Operator-provided destinations take priority, and the external apps use their own sign-in.
 
 Drafts and bookmarks live in the current tab's memory and disappear on refresh or close. Search covers only currently loaded supported bodies. Native records without trusted classification may be excluded from the new derived tools. PDF preview uses print intent; some layers may differ from a normal viewer. Original downloads remain available.
 

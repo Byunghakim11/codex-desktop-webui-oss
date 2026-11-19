@@ -25,3 +25,9 @@ cloudflare-access.json
 *credentials*.json
 *.pem
 *.key
+.codex-remote-attachments/
+runtime-apps.json
+remote-bridge.json
+opencodex-ui-relay.json
+*.private.*
+download-snapshots/

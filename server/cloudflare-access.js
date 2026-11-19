@@ -4,7 +4,26 @@ import path from "node:path";
 
 const CONFIG_FILE_NAME = "cloudflare-access.json";
 const DEFAULT_JWKS_TTL_MS = 5 * 60 * 1000;
+const UNKNOWN_KEY_REFRESH_COOLDOWN_MS = 30_000;
 const CLOCK_SKEW_SECONDS = 60;
+
+class UnknownAccessSigningKeyError extends Error {
+  constructor() { super("Cloudflare Access signing key was not found."); }
+}
+
+export class AccessVerifierUnavailableError extends Error {
+  constructor() { super("Cloudflare Access verification is temporarily unavailable.");this.name="AccessVerifierUnavailableError";this.status=503;this.code="ACCESS_VERIFIER_UNAVAILABLE"; }
+}
+
+async function signingKeyBody(response,signal) {
+  if(Number(response.headers?.get?.("content-length"))>65536)throw new AccessVerifierUnavailableError();
+  if(!response.body?.getReader){const value=await response.json();if(Buffer.byteLength(JSON.stringify(value))>65536)throw new AccessVerifierUnavailableError();return value;}
+  const reader=response.body.getReader(),chunks=[];let length=0;
+  const cancel=()=>{void reader.cancel().catch(()=>{});};signal.addEventListener("abort",cancel,{once:true});
+  try{for(;;){if(signal.aborted)throw new AccessVerifierUnavailableError();const {value,done}=await reader.read();if(signal.aborted)throw new AccessVerifierUnavailableError();if(done)break;length+=value.byteLength;if(length>65536)throw new AccessVerifierUnavailableError();chunks.push(value);}return JSON.parse(Buffer.concat(chunks,length).toString("utf8"));}
+  catch(error){await reader.cancel().catch(()=>{});throw error;}
+  finally{signal.removeEventListener("abort",cancel);reader.releaseLock();}
+}
 
 export function cloudflareAccessConfigPath(dataDir) {
   return path.join(dataDir, CONFIG_FILE_NAME);
@@ -41,36 +60,75 @@ export function normalizeCloudflareAccessConfig(value = {}) {
 }
 
 export class CloudflareAccessAuthenticator {
-  constructor(config, { fetchImpl = globalThis.fetch, now = () => Date.now() } = {}) {
+  constructor(config, { fetchImpl = globalThis.fetch, now = () => Date.now(), timeoutMs = 5000 } = {}) {
     this.config = config ? normalizeCloudflareAccessConfig(config) : null;
     this.fetchImpl = fetchImpl;
     this.now = now;
     this.jwks = null;
     this.jwksExpiresAt = 0;
+    this.jwksPending = null;
+    this.unknownKeyRefreshAfter = 0;
+    this.unknownKeyRefreshError = null;
+    this.timeoutMs = Math.max(1,Math.min(5000,Number(timeoutMs)||5000));
   }
 
   async authenticateRequest(req) {
     if (!this.config) return null;
     const assertion = firstHeaderValue(req?.headers?.["cf-access-jwt-assertion"]);
     if (!assertion) return null;
+    if(Buffer.byteLength(assertion)>16384)throw new Error("Invalid Cloudflare Access assertion.");
+    const previousKeys = this.jwks;
     const jwks = await this.getJwks();
-    return verifyCloudflareAccessJwt(assertion, this.config, { jwks, now: this.now() });
+    try {
+      return verifyCloudflareAccessJwt(assertion, this.config, { jwks, now: this.now() });
+    } catch (error) {
+      // Only an unknown kid in a previously cached set can trigger a refresh.
+      // Freshly fetched keys and invalid signatures never cause a second fetch.
+      if (!(error instanceof UnknownAccessSigningKeyError) || jwks !== previousKeys) throw error;
+      const refreshed = await this.refreshUnknownSigningKey();
+      return verifyCloudflareAccessJwt(assertion, this.config, { jwks: refreshed, now: this.now() });
+    }
   }
 
-  async getJwks() {
-    if (this.jwks && this.jwksExpiresAt > this.now()) return this.jwks;
-    if (typeof this.fetchImpl !== "function") throw new Error("Cloudflare Access certificate fetch is unavailable.");
-    const response = await this.fetchImpl(`https://${this.config.teamDomain}/cdn-cgi/access/certs`, {
-      headers: { accept: "application/json" }
-    });
-    if (!response.ok) throw new Error(`Cloudflare Access certificate request failed (${response.status}).`);
-    const body = await response.json();
-    if (!Array.isArray(body?.keys) || !body.keys.length) {
-      throw new Error("Cloudflare Access returned no signing keys.");
+  async refreshUnknownSigningKey() {
+    if (this.jwksPending) return this.jwksPending;
+    if (this.now() < this.unknownKeyRefreshAfter) {
+      if (this.unknownKeyRefreshError) throw this.unknownKeyRefreshError;
+      return this.jwks;
     }
-    this.jwks = body.keys;
-    this.jwksExpiresAt = this.now() + cacheTtlMs(response.headers?.get?.("cache-control"));
-    return this.jwks;
+    this.unknownKeyRefreshAfter = this.now() + UNKNOWN_KEY_REFRESH_COOLDOWN_MS;
+    this.unknownKeyRefreshError = null;
+    try {
+      return await this.getJwks({ force: true });
+    } catch (error) {
+      this.unknownKeyRefreshError = error;
+      throw error;
+    }
+  }
+
+  async getJwks({ force = false } = {}) {
+    if (!force && this.jwks && this.jwksExpiresAt > this.now()) return this.jwks;
+    if(this.jwksPending)return this.jwksPending;
+    const pending=this.fetchSigningKeys();this.jwksPending=pending;
+    try{return await pending;}finally{if(this.jwksPending===pending)this.jwksPending=null;}
+  }
+
+  async fetchSigningKeys() {
+    const controller=new AbortController();let timer;
+    const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new AccessVerifierUnavailableError());},this.timeoutMs);});
+    try{
+      const loaded=(async()=>{
+        if(typeof this.fetchImpl!=="function"||!this.config)throw new AccessVerifierUnavailableError();
+        const response=await this.fetchImpl(`https://${this.config.teamDomain}/cdn-cgi/access/certs`,{headers:{accept:"application/json"},signal:controller.signal,redirect:"error"});
+        if(!response.ok)throw new AccessVerifierUnavailableError();
+        const body=await signingKeyBody(response,controller.signal);
+        if(!Array.isArray(body?.keys)||!body.keys.length||body.keys.length>32)throw new AccessVerifierUnavailableError();
+        return {keys:body.keys,ttl:cacheTtlMs(response.headers?.get?.("cache-control"))};
+      })();
+      const value=await Promise.race([loaded,deadline]);
+      this.jwks=value.keys;this.jwksExpiresAt=this.now()+value.ttl;return this.jwks;
+    }catch{throw new AccessVerifierUnavailableError();}
+    finally{clearTimeout(timer);}
   }
 }
 
@@ -81,9 +139,9 @@ export function verifyCloudflareAccessJwt(token, config, { jwks, now = Date.now(
 
   const header = parseJwtPart(parts[0]);
   const payload = parseJwtPart(parts[1]);
-  if (header.alg !== "RS256" || !header.kid) throw new Error("Unsupported Cloudflare Access JWT algorithm.");
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid || header.kid.length > 256) throw new Error("Unsupported Cloudflare Access JWT algorithm.");
   const jwk = (Array.isArray(jwks) ? jwks : []).find((entry) => entry?.kid === header.kid);
-  if (!jwk) throw new Error("Cloudflare Access signing key was not found.");
+  if (!jwk) throw new UnknownAccessSigningKeyError();
 
   const signatureValid = verifySignature(
     "RSA-SHA256",

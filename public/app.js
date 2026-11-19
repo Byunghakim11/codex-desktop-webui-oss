@@ -4,7 +4,7 @@ import { createThreadFavorites, deriveFavoriteNamespace, safeThreadLink } from "
 import { connectionLabel, createLanguageSelector, mountHeaderControl, projectBreadcrumbText, projectNewThreadLabel } from "./ui/header.js";
 import { createDirtyGuard, createTransitionController } from "./ui/dirty-guard.js";
 import { registerUI } from "./ui/messages.js";
-import { ChatAttachmentController } from "./chat-attachments.js";
+import { ChatAttachmentController, attachmentFailureCode } from "./chat-attachments.js";
 import { chatAttachmentMessages } from "./chat-attachment-messages.js";
 import { stripAttachmentReferences } from "./attachment-reference.js";
 import { renderAttachmentDownloads, safeAttachmentMetadata } from "./chat-attachment-downloads.js";
@@ -21,6 +21,8 @@ import { asyncQuestions, parseQuestionReply, groupTimeline } from "./readable-ti
 import { createAsyncQuestionCards } from "./async-question-cards.js";
 import { sendQuestionAnswer } from "./question-transport.js";
 import { createCompanionApps } from "./companion-apps.js";
+import { installComposerFileDrop } from "./composer-drop.js";
+import { insertWorkbookDraft } from "./workbook-draft.js";
 import { createProjectFilesClient } from "./project-files-client.js";
 import { createConversationTools } from "./conversation-tools.js";
 import { createCommandRegistry, createUiNavigation } from "./ui-navigation.js";
@@ -249,6 +251,8 @@ let workspacePanel;
 let conversationTools, workflowNavigation, composerDrafts;
 let contextMenu, threadFavorites, transitionController, languageSelector, dirtyGuard;
 let workflowRevision = 0, workflowDraftSerial = 0;
+let workbookDraftRevision=0;
+function workbookDraftTicket(){return {threadId:state.currentThread?.id||"",rootRevision:workspacePanel?.getState()?.rootRevision||"",loadSeq:state.threadLoadSeq,serial:workflowDraftSerial,revision:workbookDraftRevision,text:els.promptInput.value,cursor:els.promptInput.selectionEnd,connected:state.connected,sending:Boolean(state.sendingThreadId)};}
 let chatAttachmentController, attachmentDraftId, attachmentSendTicket;
 let nativeWorkspace;
 let connectionSession;
@@ -274,6 +278,7 @@ function attachmentApiUrl(context,id="") {
 
 function uploadChatFile({file,context,onProgress,signal}) {
   return new Promise((resolve,reject)=>{
+    const startedAt=performance.now();
     const xhr=new XMLHttpRequest();
     const abort=()=>xhr.abort();
     xhr.open("POST",attachmentApiUrl(context));xhr.timeout=120000;
@@ -283,14 +288,22 @@ function uploadChatFile({file,context,onProgress,signal}) {
     xhr.onload=()=>{
       let value;try{value=JSON.parse(xhr.responseText);}catch{}
       if(xhr.status>=200&&xhr.status<300&&value?.id)resolve(value);
-      else reject(Object.assign(new Error("Attachment upload failed"),{code:value?.code || "UPLOAD_FAILED"}));
+      else reject(Object.assign(new Error("Attachment upload failed"),{code:attachmentFailureCode(value?.code,xhr.status)}));
     };
-    for(const event of ["error","timeout","abort"])xhr.addEventListener(event,()=>reject(Object.assign(new Error("Attachment upload unavailable"),{code:`UPLOAD_${event.toUpperCase()}`})),{once:true});
+    for(const event of ["error","timeout","abort"])xhr.addEventListener(event,()=>{
+      logConnectionObservation({event:`upload-${event}`,elapsedMs:Math.round(performance.now()-startedAt)});
+      reject(Object.assign(new Error("Attachment upload unavailable"),{code:`UPLOAD_${event.toUpperCase()}`}));
+    },{once:true});
     xhr.addEventListener("loadend",()=>signal?.removeEventListener("abort",abort),{once:true});
     signal?.addEventListener("abort",abort,{once:true});
     if(signal?.aborted){reject(Object.assign(new Error("Upload cancelled"),{code:"UPLOAD_ABORTED"}));return;}
     xhr.send(file);
   });
+}
+
+function logConnectionObservation(detail){
+  const remote=workspacePanel?.getRemoteConnectionState?.();
+  console.warn('[codex-webui:transport]',{at:new Date().toISOString(),...detail,mmcEnabled:remote?.enabled===true,mmcStatus:remote?.status??null,online:navigator.onLine!==false});
 }
 
 function setupChatAttachments() {
@@ -313,6 +326,7 @@ function renderFileAttachmentChips() {
     const detail=document.createElement("small");
     const key=file.status==="ready"?"attachment.ready":file.status==="failed"?"attachment.failed":file.status==="unknown"?"attachment.unknown":file.status==="sending"?"attachment.sending":file.status==="preparing"?"attachment.preparing":"attachment.uploading";
     detail.textContent=`${formatBytes(file.size)} · ${t(key,{progress:Math.round(file.progress*100)})}`;
+    if(file.status==="failed")detail.textContent+=` · ${attachmentFailureCode(file.error)}`;
     label.append(name,detail);chip.append(icon,label);
     if(file.status==="failed"){
       const retry=document.createElement("button");retry.type="button";retry.textContent="↻";retry.title=t("attachment.retry");retry.setAttribute("aria-label",t("attachment.retry"));
@@ -355,9 +369,12 @@ function invalidateWorkflow() {
 }
 function refreshWorkflow() { invalidateWorkflow(); conversationTools?.update(); }
 
+let workflowNoticeTimer=null;
 function workflowNotice(text) {
   const output = document.querySelector("#workflowFeedback");
   output.querySelector("span").textContent = text; output.hidden = false;
+  clearTimeout(workflowNoticeTimer);
+  workflowNoticeTimer=setTimeout(()=>{output.hidden=true;output.querySelector('span').textContent='';workflowNoticeTimer=null;updateMobileChromeMetrics();},5000);
   updateMobileChromeMetrics();
 }
 
@@ -403,7 +420,7 @@ function initializeWorkflow() {
   document.querySelector("#workflowFeedback button").addEventListener("click", () => { document.querySelector("#workflowFeedback").hidden = true; updateMobileChromeMetrics(); });
   composerDrafts = createComposerDraftController({ input: els.promptInput, features: WORKFLOW_FEATURES,
     blocked: () => Boolean(pendingAttachmentCount() || state.sendingThreadId),
-    changed: () => { resizePromptInput(); updateFollowUpOptions(); },
+    changed: () => { workbookDraftRevision++;resizePromptInput(); updateFollowUpOptions(); },
     notify: status => {
       const entries = composerDrafts?.metadata() || [], deadlines = entries.filter(entry => !entry.active && entry.status === "saved").map(entry => entry.expiresAt);
       const expiry = deadlines.length ? t("draft.nextExpiry", { minutes: Math.max(0, Math.ceil((Math.min(...deadlines) - Date.now()) / 60000)) }) : "";
@@ -802,7 +819,8 @@ async function boot() {
   state.authMode = String(info?.authMode || "");
   const buildLabel=document.querySelector("#headerBuild");
   if(buildLabel&&info?.release)buildLabel.textContent=`v${info.release.version} · ${info.release.build}`;
-  workspacePanel = createWorkspacePanel({ panel: document.querySelector("#filesPanel"), toggle: document.querySelector("#filesToggle"), shell: document.querySelector(".app-shell"), client: createProjectFilesClient({ getToken: () => state.token, getAuthMode: () => state.authMode }), t, features: WORKFLOW_FEATURES, contextMenu, onFeedback:entry=>workflowNotice(entry.label) });
+  workspacePanel = createWorkspacePanel({ panel: document.querySelector("#filesPanel"), toggle: document.querySelector("#filesToggle"), shell: document.querySelector(".app-shell"), client: createProjectFilesClient({ getToken: () => state.token, getAuthMode: () => state.authMode }), t, features: WORKFLOW_FEATURES, contextMenu, onFeedback:entry=>workflowNotice(entry.label),
+    getDraftTicket:workbookDraftTicket,onWorkbookReference:(snapshot,ticket)=>insertWorkbookDraft({input:els.promptInput,snapshot,ticket,current:workbookDraftTicket()}) });
   // Optional hooks owned by the later files/editor modules.
   if (typeof workspacePanel.setWriteAvailable === "function") {
     try {
@@ -811,7 +829,17 @@ async function boot() {
       console.warn("[codex-webui:files]", { event: "write-availability-failed" });
     }
   }
-  createCompanionApps({container:document.querySelector("#companionApps"),t});
+  const companionApps=createCompanionApps({container:document.querySelector("#companionApps"),t});
+  void fetch(authenticatedUrl("/api/workbench/apps",state.token),{credentials:"same-origin",cache:"no-store",redirect:"manual"})
+    .then(async response=>{
+      if(!response.ok||response.type==="opaqueredirect")return;
+      const config=await response.json();if(!Array.isArray(config.apps))return;
+      companionApps.setTargets(config.apps);
+      const mirror=config.apps.find(app=>app.id==="mirror");
+      const sharedRemote=config.remote?.authMode==='shared'&&config.remote.viewerPath==='/_remote/';
+      workspacePanel.setRemoteTarget(mirror?{label:mirror.label,url:mirror.url,...(sharedRemote?{embedUrl:new URL('/_remote/',window.location.origin).href}:{})}:null);
+    }).catch(()=>{/* Optional companions must never delay the native connection. */});
+  els.promptInput.addEventListener("input",()=>{workbookDraftRevision++;});
   try { state.compactActivity = localStorage.getItem("codex-compact-activity") !== "false"; } catch {}
   const activityToggle=document.querySelector("#activityToggle");
   activityToggle.setAttribute("aria-pressed",String(state.compactActivity));
@@ -920,25 +948,30 @@ function connect() {
       url:()=>webSocketUrl(window.location,state.token),
       onSocket:socket=>{state.ws=socket;},
       onOpen:()=>{
+        workspacePanel?.setRemoteAccessAvailable(true);
         state.connected=true;interactionController.setConnected(true);asyncQuestionCards.refresh();
+        workspacePanel?.setConnected(state.desktopBridgeConnected===true);
         setConnection("connection.connected");applyBridgeModeUi();
         initialLoad().catch(error=>workflowNotice(error.message||t("error.initialize"))).finally(()=>scheduleCurrentThreadSync(0));
       },
       onMessage:(message,raw)=>handleMessage(message,raw?byteLengthText(raw):0),
-      onDisconnect:()=>{
+      onDisconnect:({reason})=>{
+        logConnectionObservation({event:'disconnected',reason});
         state.connected=false;interactionController.setConnected(false);asyncQuestionCards.refresh();
         if(state.currentThread?.id&&!state.currentThread.draft){state.needsConnectionSettingsRefresh=true;state.threadSettingsCache.clear();}
         workspacePanel?.setConnected(false);stopCurrentThreadSync();
         rejectPendingRequests(new Error(t("connection.disconnected")));applyBridgeModeUi();updateSendMode();nativeRecovery?.request();
       },
       onState:value=>{
+        if(value==="auth-required")workspacePanel?.setRemoteAccessAvailable(false);
         if(value==="connected")return;
         const key=value==="auth-required"?(state.authMode==="cloudflare-access"?"connection.accessSessionInvalid":"connection.invalidToken")
           :value==="offline"?"connectionRuntime.offline":value==="connecting"?"connection.connecting":"connection.reconnecting";
         setConnection(key);
       },
       probeAuth:()=>probeAccessSession(()=>fetch(authenticatedUrl("/api/info",state.token),{credentials:"same-origin",cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(6000)})),
-      onError:()=>console.warn("[codex-webui:ws]",{event:"transport-observation-failed"})
+      onError:()=>console.warn("[codex-webui:ws]",{event:"transport-observation-failed"}),
+      onObservation:logConnectionObservation
     });
   }
   connectionSession.retry();
@@ -962,10 +995,12 @@ async function waitForConnectionInfo(url){
 
 async function initialLoad() {
   let releaseSettings;state.initialSettingsBarrier=new Promise(resolve=>{releaseSettings=resolve;});state.initialSettingsLoading=true;applyBridgeModeUi();
+  void loadRateLimits();
   try {
     await loadInitialView({
+      loadIndexedManifest: () => loadThreads({ indexedOnly: true }),
       loadManifest: loadThreads,
-      loadSettings:()=>Promise.allSettled([loadModels(),loadConfig(),loadPermissionModes(),loadAccount(),loadRateLimits()]),
+      loadSettings:()=>Promise.allSettled([loadModels(),loadConfig(),loadPermissionModes(),loadAccount()]),
       afterSettings:results=>{for(const result of results)if(result.status==="rejected")addSystemMessage(result.reason?.message||t("error.initialize"));const pending=state.pendingSettingsSelection;if(pending?.threadId===state.currentThread?.id){setModelValue(pending.model,pending.effort);renderPermissionModes(pending.permissionMode);}else if(state.currentThreadSettings)applyThreadSettings(state.currentThreadSettings);else applyConfigDefaults();},
       onSettingsSettled:()=>{state.initialSettingsLoading=false;releaseSettings();applyBridgeModeUi();},
       openExplicit:async()=>{
@@ -1204,18 +1239,9 @@ function bindUi() {
     event.preventDefault();
     await addImages(files);
   });
-  els.composer.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    els.composer.classList.add("dragging");
-  });
-  els.composer.addEventListener("dragleave", () => {
-    els.composer.classList.remove("dragging");
-  });
-  els.composer.addEventListener("drop", async (event) => {
-    event.preventDefault();
-    els.composer.classList.remove("dragging");
-    await addImages([...(event.dataTransfer?.files || [])]);
-  });
+  installComposerFileDrop({chatPane:els.chatPane,composer:els.composer,
+    onFiles:files=>{void addImages(files).catch(()=>workflowNotice(t("attachment.error",{code:"UPLOAD_FAILED"})));},
+    onRejected:()=>workflowNotice(t("attachment.error",{code:"FOLDERS_NOT_SUPPORTED"}))});
   els.imageViewerBackdrop?.addEventListener("click", closeImageViewer);
   els.imageViewerClose?.addEventListener("click", closeImageViewer);
   window.addEventListener("keydown", (event) => {
@@ -2054,7 +2080,7 @@ async function startDeviceLogin() {
   }
 }
 
-async function loadThreads() {
+async function loadThreads({ indexedOnly = false } = {}) {
   if (state.threadListSyncInFlight) return;
   state.threadListSyncInFlight = true;
   try {
@@ -2062,9 +2088,12 @@ async function loadThreads() {
       limit: 100,
       archived: false,
       sortKey: "recency_at",
-      sortDirection: "desc"
+      sortDirection: "desc",
+      ...(indexedOnly ? { useStateDbOnly: true } : {})
     });
-    state.threads = mergeCurrentThreadIntoList(result?.data || []);
+    const threads = result?.data || [];
+    if (indexedOnly && !threads.length) return false;
+    state.threads = mergeCurrentThreadIntoList(threads);
     for (const thread of state.threads) {
       if (!thread?.id) continue;
       const activity = setThreadActivity(thread.id, {
@@ -2095,6 +2124,7 @@ async function loadThreads() {
     renderProjectOptions();
     renderThreads();
     prewarmThreadCaches();
+    return true;
   } finally {
     state.threadListSyncInFlight = false;
   }
@@ -4400,8 +4430,24 @@ function normalizeMessageImages(images) {
     .join("\n");
 }
 
+const systemNoticeTimers=new WeakMap();
 function addSystemMessage(text, scroll = true) {
-  addMessage({ role: "system", text }, scroll);
+  const value=String(text||'');
+  let message=state.messages.find(entry=>entry.localSystemNotice===true&&entry.text===value);
+  const existing=Boolean(message);
+  if(!message)message={role:'system',text:value,localSystemNotice:true};
+  message.noticeExpiresAt=Date.now()+5000;
+  clearTimeout(systemNoticeTimers.get(message));
+  const timer=setTimeout(()=>{
+    if(systemNoticeTimers.get(message)!==timer)return;
+    systemNoticeTimers.delete(message);
+    // An old thread's timer must not redraw the currently selected conversation.
+    if(!state.messages.includes(message))return;
+    state.messages=state.messages.filter(entry=>entry!==message);
+    renderMessages(false);
+  },5000);
+  systemNoticeTimers.set(message,timer);
+  if(!existing)addMessage(message,scroll);
 }
 
 function isMessagesNearBottom(threshold = 96) {
@@ -4423,6 +4469,8 @@ function scrollMessagesToBottom() {
 }
 
 function renderMessages(scroll = true) {
+  // Cached local notices must stay expired after a history refresh or switch.
+  state.messages=state.messages.filter(message=>message.localSystemNotice!==true||message.noticeExpiresAt>Date.now());
   for (const view of attachmentDownloadViews) view.dispose();
   attachmentDownloadViews.clear();
   invalidateWorkflow();

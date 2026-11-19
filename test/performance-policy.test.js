@@ -13,6 +13,47 @@ test("manifest RPC starts after foreground setup, avoiding native queue head-of-
   const events=[];await loadInitialView({loadManifest:async()=>events.push("manifest"),loadSettings:async()=>[],openExplicit:async()=>{events.push("open");await Promise.resolve();events.push("resumed");return true;},openFallback(){},afterSettings(){},onError(){}});assert.deepEqual(events,["open","resumed","manifest"]);
 });
 
+test("indexed sidebar results arrive while opening the last conversation is still pending", async () => {
+  let finishOpening;
+  const opening = new Promise(resolve => { finishOpening = resolve; });
+  let markIndexed;
+  const indexRequested = new Promise(resolve => { markIndexed = resolve; });
+  const startup = loadInitialView({
+    openExplicit: () => opening,
+    loadIndexedManifest: async () => { markIndexed(); return true; },
+    loadManifest: () => assert.fail("do not scan when the indexed list is available"),
+    loadSettings: async () => [],
+    afterSettings() {},
+    openFallback: () => assert.fail("explicit conversation opened"),
+    onError: error => assert.fail(error)
+  });
+  await Promise.race([indexRequested, new Promise((_, reject) => {
+    setImmediate(() => reject(new Error("indexed list waited for the conversation")));
+  })]);
+  finishOpening(true);
+  await startup;
+});
+
+test("empty or unavailable index uses the existing scan after foreground work", async () => {
+  for (const indexedFailure of [false, true]) {
+    const events = [];
+    await loadInitialView({
+      openExplicit: async () => { await Promise.resolve(); events.push("foreground done"); return false; },
+      loadIndexedManifest: async () => {
+        events.push("index");
+        if (indexedFailure) throw new Error("index unavailable");
+        return false;
+      },
+      loadManifest: async () => { events.push("scan"); },
+      loadSettings: async () => [],
+      afterSettings() {},
+      openFallback: async () => { events.push("open from list"); },
+      onError: error => assert.fail(error)
+    });
+    assert.deepEqual(events, ["index", "foreground done", "scan", "open from list"]);
+  }
+});
+
 test("latest recovery fills unknown gaps and reestablishes a disjoint window",async()=>{
   const limits=[];const result=await recoverThreadPage({working:true,knownTurnIds:new Set(["T1"]),read:async limit=>{limits.push(limit);return {data:limit===1?[{id:"T3",status:"inProgress"}]:[{id:"T3"},{id:"T2"},{id:"T1"}],nextCursor:"older"};}});
   assert.deepEqual(limits,[1,6]);assert.equal(result.latestOnly,false);assert.equal(result.backfill,true);assert.equal(result.resetWindow,false);

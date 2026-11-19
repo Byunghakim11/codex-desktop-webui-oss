@@ -9,12 +9,15 @@ export async function restoreOwnedThread(candidates,openThread,currentVersion) {
     if(opened)return {opened:true,cancelled:false,version};
   }return {opened:false,cancelled:false,version};
 }
-export async function loadInitialView({loadManifest,loadSettings,openExplicit,openFallback,afterSettings,onError,onSettingsSettled=()=>{}}) {
+export async function loadInitialView({loadIndexedManifest,loadManifest,loadSettings,openExplicit,openFallback,afterSettings,onError,onSettingsSettled=()=>{}}) {
   const foreground=Promise.resolve().then(openExplicit).catch(error=>{onError(error);return false;});
   const settings=Promise.resolve().then(loadSettings).then(afterSettings).catch(onError).finally(onSettingsSettled);
-  // Keep the slow manifest behind foreground setup even if the native engine
-  // processes requests serially; it must not block a later resume/settings read.
-  const manifest=foreground.then(loadManifest).then(()=>true).catch(error=>{onError(error);return false;});
+  const indexed=loadIndexedManifest
+    ? Promise.resolve().then(loadIndexedManifest).catch(()=>false)
+    : Promise.resolve(false);
+  // Keep the full scan behind foreground setup so it cannot delay resume/settings reads.
+  const manifest=indexed.then(loaded=>loaded||foreground.then(loadManifest).then(()=>true))
+    .catch(error=>{onError(error);return false;});
   const [,opened]=await Promise.all([settings,foreground]);
   if(!opened&&await manifest)await openFallback();
 }

@@ -39,6 +39,7 @@ test("app shortcuts respect editors, IME and browser modifier combinations",()=>
   assert.equal(companionShortcut({altKey:true,key:"2"}),"mirror");
   assert.equal(companionShortcut({altKey:true,key:"3"}),"hermes");
   assert.equal(companionShortcut({altKey:true,key:"4"}),null);
+  assert.equal(companionShortcut({altKey:true,key:"5"}),"opencodex");
   for(const event of [{altKey:true,key:"2",ctrlKey:true},{altKey:true,key:"2",isComposing:true},{altKey:true,key:"2",editing:true},{key:"2"}])assert.equal(companionShortcut(event),null);
 });
 

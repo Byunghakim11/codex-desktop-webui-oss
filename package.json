@@ -1,6 +1,6 @@
 {
   "name": "codex-webui",
-  "version": "0.2.1",
+  "version": "0.3.2",
   "description": "Native Windows WebUI coexisting with Codex Desktop on one shared app-server",
   "private": true,
   "license": "MIT",
@@ -37,10 +37,12 @@
     "test": "node --test"
   },
   "dependencies": {
-    "pdfjs-dist": "6.5.438",
     "dompurify": "^3.4.17",
     "markdown-it": "^14.3.3",
+    "pdfjs-dist": "6.5.438",
     "qrcode": "^1.5.4",
-    "ws": "^8.18.3"
+    "saxes": "6.0.0",
+    "ws": "^8.18.3",
+    "yauzl": "3.4.0"
   }
 }

@@ -4,6 +4,11 @@ import { createContextMenu } from "./ui/context-menu.js";
 import { createFileEditor } from "./file-editor.js";
 import { registerMessages } from "./i18n.js";
 import { fileWritePanelMessages } from "./file-write-messages.js";
+import { createWorkbenchLayout } from "./workbench-layout.js";
+import { createMmcDock } from "./mmc-dock.js";
+import { mmcDockMessages, workbenchMessages } from "./mmc-dock-messages.js";
+import { createWorkbookPreview } from "./workbook-preview.js";
+import { workbookMessages } from "./workbook-messages.js";
 
 export const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const OPERATION_ID = /^[0-9a-f]{32}$/;
@@ -303,13 +308,15 @@ export function createUploadBatch({ upload, writeContext, getScope, maxBytes = M
   return { run, cancel, isRunning: () => Boolean(controller) };
 }
 
-export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=panel.ownerDocument,features={},contextMenu,canWrite=()=>false,onFeedback,createEditor=createFileEditor}={}) {
+export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=panel.ownerDocument,features={},contextMenu,canWrite=()=>false,onFeedback,createEditor=createFileEditor,getDraftTicket=()=>null,onWorkbookReference=()=>false}={}) {
   const gate=new FilePanelGate();let threadId="",context=null,opened=false,connected=false,selection=0,editorOpenGeneration=0,previewAbort=null,objectUrl=null,authBlocked=false,pdfViewer=null,textTools=null,mode="files",searchTimer=null;
   let selectedFolder="",selectedRow=null,writeOverride=null;
   let uploadGeneration=0,uploadRefs=[],uploadHeadingNode=null,uploadCancelNode=null,uploadHeadingCount=0,pendingUploadTarget=null;
   let fileEditor=null,editorSnapshot=null,editorContext=null;
   let menu=null,ownsMenu=false,disposed=false;
+  let workbookViewer=null;
   try{registerMessages(fileWritePanelMessages);}catch{/* Already registered by another panel or test runtime. */}
+  for(const bundle of [mmcDockMessages,workbenchMessages,workbookMessages])try{registerMessages(bundle);}catch{/* Isolated test translators may own the labels. */}
   if(contextMenu)menu=contextMenu;
   else{try{menu=createContextMenu({document:doc,t});ownsMenu=true;}catch{menu=null;}}
   const text=key=>t(`files.${key}`);
@@ -349,15 +356,34 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
   const tree=make("ul","files-tree");tree.setAttribute("role","tree");tree.setAttribute("aria-label",text("tree"));
   const preview=make("section","files-preview");preview.setAttribute("aria-label",text("preview"));
   const editorHost=make("div","file-editor-host");
-  const resize=make("div","files-resize");resize.tabIndex=0;resize.setAttribute("role","separator");resize.setAttribute("aria-orientation","vertical");resize.setAttribute("aria-label",text("resize"));resize.setAttribute("aria-valuemin","300");resize.setAttribute("aria-valuemax","600");
+  const resize=make("div","files-resize");resize.tabIndex=0;resize.setAttribute("role","separator");resize.setAttribute("aria-orientation","vertical");resize.setAttribute("aria-label",text("resize"));resize.setAttribute("aria-valuemin","300");
   const backdrop=make("button","files-backdrop");backdrop.type="button";backdrop.hidden=true;backdrop.tabIndex=-1;backdrop.setAttribute("aria-label",text("close"));shell.append(backdrop);
-  panel.replaceChildren(resize,header,rootLabel,targetLabel,writeBar,controls,provenance,status,uploadHost,tree,preview,editorHost);panel.setAttribute("aria-labelledby","filesHeading");
+  const workbenchHost=make("div","files-workbench"),upper=make("section","files-workbench-upper"),lower=make("section","files-workbench-lower");
+  upper.append(rootLabel,targetLabel,writeBar,controls,provenance,status,uploadHost,tree,preview,editorHost);
+  let workbench;
+  const mmcDock=createMmcDock({container:lower,document:doc,t,registerMessages,onEnabledChange:value=>workbench?.setMmcEnabled(value),onFeedback:entry=>reportFeedback(entry)});
+  workbench=createWorkbenchLayout({container:workbenchHost,upper,lower,document:doc,t,onMmcEnabledChange:value=>{
+    const actual=mmcDock.setEnabled(value).enabled;
+    if(actual!==value)workbench.setMmcEnabled(actual);
+  }});
+  panel.replaceChildren(resize,header,workbenchHost);panel.setAttribute("aria-labelledby","filesHeading");
   panel.hidden=false;panel.inert=true;panel.setAttribute("aria-hidden","true");
-  const overlay=globalThis.matchMedia("(max-width: 1279px)");
+  const overlay=globalThis.matchMedia("(max-width: 900px)");
   function save(key,value){try{localStorage.setItem(key,String(value));}catch{}}
   function read(key){try{return localStorage.getItem(key);}catch{return null;}}
-  function setWidth(width){const value=Math.max(300,Math.min(600,width));shell.style.setProperty("--files-width",`${value}px`);resize.setAttribute("aria-valuenow",String(value));save("codex-files-width",value);}
-  setWidth(Number(read("codex-files-width"))||380);
+  let preferredWidth=Number(read("codex-files-width"))||380;
+  let resizePointer=null;
+  function widthLimit(){
+    const available=shell.getBoundingClientRect?.().width||globalThis.innerWidth||1280;
+    const sidebar=overlay.matches?0:(shell.querySelector(".sidebar")?.getBoundingClientRect?.().width||0);
+    return Math.max(300,Math.floor(available-sidebar-(overlay.matches?24:360)));
+  }
+  function setWidth(width,{remember=true}={}){
+    const maximum=widthLimit(),value=Math.max(300,Math.min(maximum,Number.isFinite(width)?width:380));
+    shell.style.setProperty("--files-width",`${value}px`);resize.setAttribute("aria-valuemax",String(maximum));resize.setAttribute("aria-valuenow",String(value));
+    if(remember){preferredWidth=value;save("codex-files-width",value);}
+  }
+  setWidth(preferredWidth,{remember:false});
 
   function writesEnabled(){
     if(!connected||authBlocked||!threadId||!context?.rootRevision)return false;
@@ -394,7 +420,7 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
     if(entry&&typeof entry.label==="string"&&entry.label!==""&&opened)status.textContent=entry.label;
   }
 
-  function releasePreview(){selection++;editorOpenGeneration++;previewAbort?.abort();previewAbort=null;textTools?.dispose();textTools=null;pdfViewer?.destroy();pdfViewer=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.replaceChildren();}
+  function releasePreview(){selection++;editorOpenGeneration++;previewAbort?.abort();previewAbort=null;textTools?.dispose();textTools=null;pdfViewer?.destroy();pdfViewer=null;workbookViewer?.dispose();workbookViewer=null;if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;preview.replaceChildren();}
 
   function safeEditorState(editor){try{return editor?.getState?.()??null;}catch{return null;}}
   function disposeEditor({capture=false}={}){
@@ -421,6 +447,9 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
     provenance.textContent="";rootLabel.textContent=threadId?text("loading"):text("choose");renderTarget();
   }
   function layout(){
+    if(disposed)return;
+    if(overlay.matches)finishResize();
+    setWidth(preferredWidth,{remember:false});
     const modal=opened&&overlay.matches;backdrop.hidden=!modal;panel.setAttribute("role",modal?"dialog":"complementary");
     if(modal)panel.setAttribute("aria-modal","true");else panel.removeAttribute("aria-modal");
     toggle.tabIndex=modal?-1:0;
@@ -572,6 +601,7 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
   async function selectFile(entry,row){
     if(!(await guardEditor()))return;
     if(editorContext?.path!==entry.path)disposeEditor();
+    workbench.setUpperMode("preview");
     releasePreview();const selected=selection,ticket=gate.capture();previewAbort=new AbortController();const local=previewAbort;
     const abort=()=>local.abort();ticket.signal.addEventListener("abort",abort,{once:true});
     for(const node of tree.querySelectorAll('[aria-selected="true"]'))node.removeAttribute("aria-selected");row.setAttribute("aria-selected","true");
@@ -596,6 +626,30 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
         if(features.F11===false&&features.F12===false)box.append(make("pre","file-text",result.text));
         else textTools=createTextPreviewTools({document:doc,container:box,text:result.text,truncated:result.truncated,firstLine:result.firstLine===undefined?1:result.firstLine,t,features});
         if(result.truncated)preview.append(make("p","files-status",text("truncated")));
+      }else if(result.kind==="workbook"){
+        const box=make("div","workbook-preview");preview.append(box);
+        let draftTicket=null;
+        const loadPage=async(request,signal)=>{
+          draftTicket=getDraftTicket();
+          return client.get("workbook",{...query(entry.path),...request,version:result.version},signal);
+        };
+        workbookViewer=createWorkbookPreview({container:box,document:doc,t,signal:local.signal,loadPage,
+          onReference:snapshot=>{
+            if(!gate.current(ticket)||selected!==selection)return false;
+            return onWorkbookReference(snapshot,draftTicket);
+          }});
+        try {
+          const page=await loadPage({rowCount:60,columnCount:16},local.signal);
+          if(!gate.current(ticket)||selected!==selection)return;
+          if(page.path!==entry.path||page.version!==result.version||page.context?.threadId!==threadId||page.context?.rootRevision!==context?.rootRevision)throw Object.assign(new Error("FILE_CHANGED"),{code:"FILE_CHANGED",status:409});
+          workbookViewer.show(page);
+        }catch(error){
+          if(!gate.current(ticket)||selected!==selection||error?.name==="AbortError")return;
+          if([401,403,409].includes(error?.status))throw error;
+          workbookViewer?.dispose();workbookViewer=null;
+          const code=/^[A-Z_]{1,64}$/.test(error?.code||error?.message||"")?(error.code||error.message):"WORKBOOK_UNAVAILABLE";
+          box.append(make("p","files-status",t("workbook.previewUnavailable",{code})));
+        }
       }else if(result.kind==="pdf"){
         const blob=result.blob||await client.get("content",query(entry.path),local.signal);if(!gate.current(ticket)||selected!==selection)return;
         const box=make("div","pdf-preview");preview.append(box);pdfViewer=createPdfPreview({container:box,t,document:doc,features});await pdfViewer.show(blob,local.signal);
@@ -603,7 +657,7 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
         const blob=result.blob||await client.get("content",query(entry.path),local.signal);
         if(!gate.current(ticket)||selected!==selection)return;
         objectUrl=URL.createObjectURL(blob);const image=make("img","file-image");image.alt=entry.name;image.src=objectUrl;image.decoding="async";preview.append(image);
-      }else preview.append(make("p","files-status",text("metadata")));
+      }else preview.append(make("p","files-status",result.reason==="WORKBOOK_UNSUPPORTED"?t("workbook.unsupportedFormat"):text("metadata")));
     }catch(error){if(gate.current(ticket)&&selected===selection&&error.name!=="AbortError"){preview.replaceChildren();fail(error,ticket);}}
     finally{ticket.signal.removeEventListener("abort",abort);}
   }
@@ -674,6 +728,7 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
       editorContext={...writeContext,path:openDto.path};
       const editor=ensureEditor();
       if(!editor||editor.open(openDto)!==true){status.textContent=wlabel("editUnavailable");return;}
+      workbench.setUpperMode("preview");
       status.textContent="";
     }catch(error){
       if(!gate.current(ticket)||openGeneration!==editorOpenGeneration||error?.name==="AbortError")return;
@@ -849,10 +904,19 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
     else if(event.key==="ArrowLeft"){if(row.getAttribute("aria-expanded")==="true")row.click();else target=row.parentElement.parentElement.closest("li")?.querySelector(":scope > button");}else return;
     event.preventDefault();if(target){row.tabIndex=-1;target.tabIndex=0;target.focus();}
   });
-  resize.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight"].includes(event.key))return;event.preventDefault();setWidth(Number(resize.getAttribute("aria-valuenow"))+(event.key==="ArrowLeft"?24:-24));});
-  resize.addEventListener("pointerdown",event=>{if(overlay.matches)return;event.preventDefault();resize.setPointerCapture(event.pointerId);});
-  resize.addEventListener("pointermove",event=>{if(resize.hasPointerCapture(event.pointerId))setWidth(globalThis.innerWidth-event.clientX);});
-  resize.addEventListener("pointerup",event=>{if(resize.hasPointerCapture(event.pointerId))resize.releasePointerCapture(event.pointerId);});
+  function finishResize(event){
+    if(event?.pointerId!==undefined&&resizePointer!==null&&event.pointerId!==resizePointer)return;
+    const pointer=resizePointer;resizePointer=null;shell.classList.remove("files-resizing");
+    if(pointer!==null&&resize.hasPointerCapture?.(pointer))resize.releasePointerCapture(pointer);
+  }
+  resize.addEventListener("keydown",event=>{
+    if(disposed||overlay.matches||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+    event.preventDefault();setWidth(event.key==="Home"?300:event.key==="End"?widthLimit():Number(resize.getAttribute("aria-valuenow"))+(event.key==="ArrowLeft"?24:-24));
+  });
+  resize.addEventListener("pointerdown",event=>{if(disposed||overlay.matches||event.button>0||resizePointer!==null)return;event.preventDefault();resize.setPointerCapture(event.pointerId);resizePointer=event.pointerId;shell.classList.add("files-resizing");});
+  resize.addEventListener("pointermove",event=>{if(resizePointer===event.pointerId&&resize.hasPointerCapture(event.pointerId))setWidth((shell.getBoundingClientRect?.().right||globalThis.innerWidth)-event.clientX);});
+  resize.addEventListener("pointerup",finishResize);resize.addEventListener("pointercancel",finishResize);resize.addEventListener("lostpointercapture",finishResize);
+  globalThis.addEventListener?.("resize",layout);globalThis.addEventListener?.("blur",finishResize);
   toggle.addEventListener("click",()=>{if(opened)void closePanel();else show(true);});
   close.addEventListener("click",()=>void closePanel());backdrop.addEventListener("click",()=>void closePanel());
   function doReloadView(){clearTimeout(searchTimer);gate.invalidate();tree.replaceChildren();selectedRow=null;releasePreview();void loadRoot();}
@@ -899,6 +963,9 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
     },
     setAvailable(value){toggle.disabled=!value;if(!value&&opened)void closePanel();},
     setWriteAvailable(value){writeOverride=Boolean(value);syncWriteUi();},
+    setRemoteTarget(value){return mmcDock.setTarget(value);},
+    setRemoteAccessAvailable(value){return mmcDock.setAccessAvailable(value);},
+    getRemoteConnectionState(){const remote=mmcDock.getState();return {enabled:remote.enabled,status:remote.remoteStatus??null};},
     hasUnsavedChanges(){try{return Boolean(fileEditor?.hasUnsavedChanges?.());}catch{return false;}},
     beforeContextChange(){return fileEditor?guardEditor():true;},
     refreshLabels(){
@@ -918,20 +985,23 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
       for(const ref of uploadRefs)ref.stateNode.textContent=" · "+describeUploadItem(ref.state??{status:"queued"});
       renderTarget();
       try{fileEditor?.refreshLabels?.();}catch{/* Editor labels are advisory. */}
+      workbookViewer?.refreshLabels();mmcDock.refreshLabels();workbench.refreshLabels();
     },
     getTools(){return opened&&!authBlocked&&!fileEditor?{text:textTools,pdf:pdfViewer}:null;},
     focusTextSearch(){return Boolean(opened&&!authBlocked&&textTools?.focusSearch());},
     focusTextLine(){return Boolean(opened&&!authBlocked&&textTools?.focusLine());},
     focusPdfPage(){return Boolean(opened&&!authBlocked&&pdfViewer?.focusPage());},
-    getState(){return {open:opened,selectedFolder,writesEnabled:writesEnabled(),editor:safeEditorState(fileEditor),snapshot:editorSnapshot?{...editorSnapshot}:null};},
+    getState(){return {open:opened,rootRevision:context?.rootRevision??"",selectedFolder,writesEnabled:writesEnabled(),editor:safeEditorState(fileEditor),snapshot:editorSnapshot?{...editorSnapshot}:null};},
     close(){return closePanel();},
     dispose(){
       if(disposed)return;
       disposed=true;
+      finishResize();globalThis.removeEventListener?.("resize",layout);globalThis.removeEventListener?.("blur",finishResize);
       clearTimeout(searchTimer);
       cancelUploads();
       gate.invalidate();
       releasePreview();
+      mmcDock.dispose();workbench.dispose();
       disposeEditor();
       if(ownsMenu){try{menu?.dispose?.();}catch{/* Already disposed. */}}
       try{doc.removeEventListener("keydown",onDocumentKeydown);}catch{/* Detached document. */}

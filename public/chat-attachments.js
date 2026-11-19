@@ -4,6 +4,16 @@
 // and snapshots never expose local paths, File objects, promises or full context.
 const MIB = 1024 * 1024;
 
+// Only bounded error identifiers reach the chip; never render an upstream HTML
+// page, physical path or arbitrary exception as an upload failure reason.
+export function attachmentFailureCode(value, status = 0) {
+  const code = typeof value === "string" ? value.toUpperCase().replaceAll("-", "_") : "";
+  if (/^[A-Z][A-Z0-9_]{1,63}$/.test(code)) return code;
+  if (Number.isInteger(status) && status >= 300 && status <= 599) return `HTTP_${status}`;
+  if (Number.isInteger(status) && status >= 200 && status <= 299) return "UPLOAD_RESPONSE_INVALID";
+  return "UPLOAD_FAILED";
+}
+
 export const CHAT_ATTACHMENT_LIMITS = Object.freeze({
   maxFileBytes: 25 * MIB,
   maxFiles: 20,

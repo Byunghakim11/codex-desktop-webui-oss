@@ -2,6 +2,7 @@ import { pipeline } from "node:stream/promises";
 import path from "node:path";
 import { FILE_LIMITS, attachmentName, fileError } from "./file-preview-policy.js";
 import { DownloadSnapshots, fileVersion, singleByteRange } from "./download-snapshots.js";
+import { WorkbookService } from "./workbook-service.js";
 
 export async function serveProjectFiles(req,res,url,scope,files,tickets) {
   let opened,snapshot;const abort=new AbortController(),cancel=()=>abort.abort(),signal=abort.signal;req.once("aborted",cancel);res.once("close",cancel);
@@ -26,6 +27,18 @@ export async function serveProjectFiles(req,res,url,scope,files,tickets) {
       const key=tickets.issue(scope,query,fileVersion(opened.stat));if(!signal.aborted)json(200,{url:`/api/project-files/download?ticket=${key}`,expiresIn:60});return;
     }
     if(req.method!=="GET"&&!(req.method==="HEAD"&&["content","download"].includes(action)))throw fileError(405,"METHOD_NOT_ALLOWED");
+    if(action==="workbook") {
+      query={...query};
+      for(const key of ["sheet","version"])if(url.searchParams.has(key))query[key]=url.searchParams.get(key);
+      for(const key of ["rowStart","columnStart","rowCount","columnCount"])if(url.searchParams.has(key)) {
+        const raw=url.searchParams.get(key);
+        if(!/^[1-9]\d{0,8}$/.test(raw))throw fileError(400,"WORKBOOK_INVALID");
+        query[key]=Number(raw);
+      }
+      files.workbooks??=new WorkbookService({files});
+      const result=await files.workbooks.read(scope,query,signal);
+      if(!res.destroyed&&!signal.aborted)json(200,result);return;
+    }
     if(action==="search"||action==="artifacts") {
       const result=await files[action](scope,query,signal);if(!res.destroyed&&!signal.aborted)json(200,result);return;
     }
