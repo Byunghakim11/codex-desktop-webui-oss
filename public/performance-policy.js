@@ -1,5 +1,30 @@
 export const MANIFEST_REFRESH_MS=30000;
+export const MANIFEST_SCAN_COOLDOWN_MS=180000;
 export const BACKGROUND_REFRESH_MS=6000;
+
+export async function readThreadManifest({read, useIndex=true, allowScan=()=>true, shouldReconcile=()=>false}) {
+  let indexed = null;
+  if (useIndex) {
+    try {
+      const result = await read(true);
+      if (!Array.isArray(result?.data)) throw new Error("Invalid thread list response");
+      if (result.data.length) indexed = { data: result.data, indexed: true };
+    } catch (error) {
+      if (![-32601, -32602].includes(error?.code)) throw error;
+    }
+  }
+  if (indexed && !shouldReconcile(indexed.data)) return indexed;
+  if (!allowScan()) return indexed;
+  const result = await read(false);
+  if (!Array.isArray(result?.data)) throw new Error("Invalid thread list response");
+  return { data: result.data, indexed: false };
+}
+
+export function scanOnlyThreads(indexed, scanned) {
+  const indexedIds = new Set(indexed.map(thread => thread?.id));
+  return scanned.filter(thread => thread?.id && !indexedIds.has(thread.id));
+}
+
 export async function restoreOwnedThread(candidates,openThread,currentVersion) {
   let version=currentVersion();
   for(const candidate of candidates){
@@ -12,11 +37,11 @@ export async function restoreOwnedThread(candidates,openThread,currentVersion) {
 export async function loadInitialView({loadIndexedManifest,loadManifest,loadSettings,openExplicit,openFallback,afterSettings,onError,onSettingsSettled=()=>{}}) {
   const foreground=Promise.resolve().then(openExplicit).catch(error=>{onError(error);return false;});
   const settings=Promise.resolve().then(loadSettings).then(afterSettings).catch(onError).finally(onSettingsSettled);
-  const indexed=loadIndexedManifest
-    ? Promise.resolve().then(loadIndexedManifest).catch(()=>false)
-    : Promise.resolve(false);
-  // Keep the full scan behind foreground setup so it cannot delay resume/settings reads.
-  const manifest=indexed.then(loaded=>loaded||foreground.then(loadManifest).then(()=>true))
+  const indexed=loadIndexedManifest ? Promise.resolve().then(loadIndexedManifest) : Promise.resolve(false);
+  // A skipped or failed index request is separate from a valid empty index.
+  const manifest=indexed.then(loaded=>loaded===false
+    ? Promise.all([foreground,settings]).then(loadManifest)
+    : loaded)
     .catch(error=>{onError(error);return false;});
   const [,opened]=await Promise.all([settings,foreground]);
   if(!opened&&await manifest)await openFallback();

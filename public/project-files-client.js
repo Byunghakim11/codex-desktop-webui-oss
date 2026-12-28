@@ -274,6 +274,11 @@ export function createProjectFilesClient({getToken,getAuthMode,fetchImpl=globalT
       return response.json();
     },
     downloadUrl:query=>projectDownloadUrl(query,getAuthMode()),
+    async resolveDownloadLink(input, signal) {
+      const result = await postJson("/api/project-files/download-link", input, signal);
+      if (result?.threadId !== input.threadId || !/^[a-f0-9]{64}$/.test(result.rootRevision || "")) throw invalidResponse();
+      return { threadId: result.threadId, path: safePath(result.path), rootRevision: result.rootRevision };
+    },
     async downloadTicket(query,signal){
       const response=await fetchImpl(authenticatedUrl("/api/project-files/download-ticket",getToken()),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"manual",headers:{"Content-Type":"application/json","X-Codex-Files":"1"},body:JSON.stringify(query),signal});
       if(response.type==="opaqueredirect"||!response.ok)throw Object.assign(new Error("DOWNLOAD_UNAVAILABLE"),{status:response.type==="opaqueredirect"?401:response.status});

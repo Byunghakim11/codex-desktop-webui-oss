@@ -116,7 +116,11 @@ function parseJson(bytes, upstream = false) {
 }
 
 function jsonResponse(value, status = 200) {
-  return new Response(JSON.stringify(value), { status, headers: { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' } });
+  const headers = { ...SECURITY_HEADERS, 'content-type': 'application/json; charset=utf-8' };
+  if ((status === 401 || status === 403) && ['RESUME_PROOF_INVALID', 'RESUME_PROOF_REQUIRED', 'REMOTE_ORIGIN_DENIED'].includes(value.code)) {
+    headers['x-codex-remote-denial'] = value.code;
+  }
+  return new Response(JSON.stringify(value), { status, headers });
 }
 
 function ticketCacheExpiry(ticket, ceiling) {

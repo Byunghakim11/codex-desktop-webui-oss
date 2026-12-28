@@ -24,10 +24,11 @@ import { createCompanionApps } from "./companion-apps.js";
 import { installComposerFileDrop } from "./composer-drop.js";
 import { insertWorkbookDraft } from "./workbook-draft.js";
 import { createProjectFilesClient } from "./project-files-client.js";
+import { parseProjectFileLink, saveChatProjectFile } from "./chat-file-download.js";
 import { createConversationTools } from "./conversation-tools.js";
 import { createCommandRegistry, createUiNavigation } from "./ui-navigation.js";
 import { createComposerDraftController, createConversationSnapshotCache, WORKFLOW_FEATURES } from "./workflow-tools.js";
-import { loadInitialView, restoreOwnedThread, recoverThreadPage, shouldRecoverThread, latestCachedPage, MANIFEST_REFRESH_MS, BACKGROUND_REFRESH_MS } from "./performance-policy.js";
+import { loadInitialView, restoreOwnedThread, recoverThreadPage, shouldRecoverThread, latestCachedPage, readThreadManifest, scanOnlyThreads, MANIFEST_REFRESH_MS, MANIFEST_SCAN_COOLDOWN_MS, BACKGROUND_REFRESH_MS } from "./performance-policy.js";
 import {
   buildInterruptRequest,
   buildPromptRequest,
@@ -168,8 +169,10 @@ const state = {
   desktopBridgeReconnecting: false,
   threadSyncTimer: null,
   threadSyncInFlight: false,
-  threadListSyncInFlight: false,
-  lastThreadListSyncAt: 0
+  threadListSyncInFlight: null,
+  lastFullThreadManifest: null,
+  lastThreadListAttemptAt: 0,
+  lastThreadListScanAt: 0
 };
 
 let threadTitleScrollFrame = null;
@@ -896,7 +899,8 @@ async function boot() {
   window.addEventListener("online",()=>connectionSession?.onlineChanged());
   window.addEventListener("offline",()=>connectionSession?.onlineChanged());
   window.addEventListener("pageshow",()=>connectionSession?.visibilityChanged());
-  window.addEventListener("pagehide",event=>{if(!event.persisted){connectionSession?.dispose();nativeRecovery?.dispose();}});
+  const manifestTimer = window.setInterval(refreshThreadManifestIfDue, MANIFEST_REFRESH_MS);
+  window.addEventListener("pagehide",event=>{if(!event.persisted){window.clearInterval(manifestTimer);connectionSession?.dispose();nativeRecovery?.dispose();}});
 
   if (!authenticationAccepted(info)) {
     const access=state.authMode==="cloudflare-access";
@@ -994,32 +998,68 @@ async function waitForConnectionInfo(url){
 }
 
 async function initialLoad() {
-  let releaseSettings;state.initialSettingsBarrier=new Promise(resolve=>{releaseSettings=resolve;});state.initialSettingsLoading=true;applyBridgeModeUi();
+  const socket = state.ws;
+  const epoch = state.nativeBridgeEpoch;
+  let releaseSettings;
+  const barrier = new Promise(resolve => { releaseSettings = resolve; });
+  const ownsBarrier = () => state.initialSettingsBarrier === barrier;
+  const stillCurrent = () => ownsBarrier() && state.connected && state.ws === socket && state.nativeBridgeEpoch === epoch;
+  state.initialSettingsBarrier = barrier;
+  state.initialSettingsLoading = true;
+  applyBridgeModeUi();
   void loadRateLimits();
   try {
     await loadInitialView({
-      loadIndexedManifest: () => loadThreads({ indexedOnly: true }),
-      loadManifest: loadThreads,
-      loadSettings:()=>Promise.allSettled([loadModels(),loadConfig(),loadPermissionModes(),loadAccount()]),
-      afterSettings:results=>{for(const result of results)if(result.status==="rejected")addSystemMessage(result.reason?.message||t("error.initialize"));const pending=state.pendingSettingsSelection;if(pending?.threadId===state.currentThread?.id){setModelValue(pending.model,pending.effort);renderPermissionModes(pending.permissionMode);}else if(state.currentThreadSettings)applyThreadSettings(state.currentThreadSettings);else applyConfigDefaults();},
-      onSettingsSettled:()=>{state.initialSettingsLoading=false;releaseSettings();applyBridgeModeUi();},
+      loadIndexedManifest: () => stillCurrent() ? loadThreads({ mode: "index" }) : null,
+      loadManifest: () => stillCurrent() ? loadThreads() : null,
+      loadSettings: () => stillCurrent()
+        ? Promise.allSettled([loadModels(stillCurrent), loadConfig(stillCurrent), loadPermissionModes("", stillCurrent), loadAccount(stillCurrent)])
+        : [],
+      afterSettings: results => {
+        if (!stillCurrent()) return;
+        for (const result of results) {
+          if (result.status === "rejected") addSystemMessage(result.reason?.message || t("error.initialize"));
+        }
+        const pending = state.pendingSettingsSelection;
+        if (pending?.threadId && pending.threadId === state.currentThread?.id) {
+          setModelValue(pending.model, pending.effort);
+          renderPermissionModes(pending.permissionMode);
+        } else if (state.currentThreadSettings) {
+          applyThreadSettings(state.currentThreadSettings);
+        } else {
+          applyConfigDefaults();
+        }
+      },
+      onSettingsSettled: () => {
+        releaseSettings();
+        if (!ownsBarrier()) return;
+        state.initialSettingsLoading = false;
+        if (stillCurrent()) applyBridgeModeUi();
+      },
       openExplicit:async()=>{
+        if (!stillCurrent()) return true;
         if(state.currentThread?.draft)return true;
         if(state.currentThread?.id){if(state.needsConnectionSettingsRefresh)await refreshConnectionSettings();return true;}
         const ids=[...new Set([state.urlThreadId,storedLastThreadId()])].filter(id=>typeof id==="string"&&id&&id.length<=256);
-        const restored=await restoreOwnedThread(ids,id=>openThread(id,{showFailure:false}),()=>state.threadLoadSeq);
-        if(restored.cancelled)return true;
+        const restored=await restoreOwnedThread(ids,id=>openThread(id,{showFailure:false}),()=>stillCurrent()?state.threadLoadSeq:-1);
+        if(restored.cancelled||!stillCurrent())return true;
         if(!restored.opened&&restored.version===state.threadLoadSeq&&!state.currentThread?.draft){state.currentThread=null;updateThreadHeader();}
         return restored.opened;
       },
-      openFallback:restoreInitialThread,
-      onError:error=>addSystemMessage(error.message||t("error.initialize"))
+      openFallback:() => { if (stillCurrent()) return restoreInitialThread(); },
+      onError: error => { if (stillCurrent()) addSystemMessage(error.message || t("error.initialize")); }
     });
   } finally {
-    state.initialSettingsLoading=false;releaseSettings();applyBridgeModeUi();
-    state.initialThreadRestorePending = false;
-    els.sendButton.disabled = isSendBlocked();
-    nativeRecovery?.request({immediate:true});
+    releaseSettings();
+    if (ownsBarrier()) {
+      state.initialSettingsLoading = false;
+      state.initialThreadRestorePending = false;
+      if (stillCurrent()) {
+        applyBridgeModeUi();
+        els.sendButton.disabled = isSendBlocked();
+        nativeRecovery?.request({immediate:true});
+      }
+    }
   }
 }
 
@@ -1110,6 +1150,7 @@ function bindUi() {
   });
   els.workspaceUseCurrent.addEventListener("click", useCurrentWorkspace);
   els.workspaceCreateForm.addEventListener("submit", createAndUseWorkspace);
+  bindChatFileDownloads();
   els.messages.addEventListener("scroll", () => {
     state.followLiveOutput = liveFollowState({
       current: state.followLiveOutput,
@@ -1898,8 +1939,9 @@ function revokeImagePreviews(images) {
   }
 }
 
-async function loadModels() {
+async function loadModels(stillCurrent = () => true) {
   const result = await rpc("model/list", { limit: 50, includeHidden: false });
+  if (!stillCurrent()) return;
   state.models = result?.data || [];
   els.modelSelect.innerHTML = "";
   for (const model of state.models) {
@@ -1918,7 +1960,7 @@ async function loadModels() {
   updateReasoningOptions("", { useModelDefault: true });
 }
 
-async function loadPermissionModes(cwd = "") {
+async function loadPermissionModes(cwd = "", stillCurrent = () => true) {
   const selectionSeq=state.threadLoadSeq;
   if (!state.threadSettingsAvailable) {
     applyPermissionModeFallback();
@@ -1929,13 +1971,13 @@ async function loadPermissionModes(cwd = "") {
       rpc("permissionProfile/list", { limit: 50, cwd: cwd || els.projectSelect.value || preferredScopedCwd() || null }),
       rpc("configRequirements/read", {})
     ]);
-    if(selectionSeq!==state.threadLoadSeq)return;
+    if (!stillCurrent() || selectionSeq !== state.threadLoadSeq) return;
     state.permissionProfiles = profileResult?.data || [];
     state.configRequirements = requirementsResult?.requirements || null;
     state.permissionModes = availablePermissionModes(state.permissionProfiles, state.configRequirements);
     renderPermissionModes();
   } catch {
-    if(selectionSeq!==state.threadLoadSeq)return;
+    if (!stillCurrent() || selectionSeq !== state.threadLoadSeq) return;
     state.threadSettingsAvailable = false;
     applyPermissionModeFallback();
     applyBridgeModeUi();
@@ -1973,8 +2015,9 @@ function renderPermissionModes(preferredValue = "") {
   }
 }
 
-async function loadConfig() {
+async function loadConfig(stillCurrent = () => true) {
   const result = await rpc("config/read", {});
+  if (!stillCurrent()) return;
   state.config = result?.config || null;
 }
 
@@ -1988,8 +2031,9 @@ function applyConfigDefaults() {
   }
 }
 
-async function loadAccount() {
+async function loadAccount(stillCurrent = () => true) {
   const result = await rpc("account/read", { refreshToken: false });
+  if (!stillCurrent()) return;
   state.account = result;
   if (result?.requiresOpenaiAuth && !result?.account) {
     els.authPanel.classList.remove("hidden");
@@ -2080,19 +2124,51 @@ async function startDeviceLogin() {
   }
 }
 
-async function loadThreads({ indexedOnly = false } = {}) {
-  if (state.threadListSyncInFlight) return;
-  state.threadListSyncInFlight = true;
+async function loadThreads({ mode = "full" } = {}) {
+  const socket = state.ws;
+  const epoch = state.nativeBridgeEpoch;
+  const scope = JSON.stringify(state.threadFilterCwds);
+  const scanned = state.lastFullThreadManifest?.scope === scope ? state.lastFullThreadManifest.data : [];
+  const activeRequest = state.threadListSyncInFlight;
+  const stillCurrent = () => state.connected && state.ws === socket && state.nativeBridgeEpoch === epoch
+    && JSON.stringify(state.threadFilterCwds) === scope;
+  if (activeRequest && activeRequest.socket === socket && activeRequest.epoch === epoch && activeRequest.scope === scope) {
+    if (mode !== "full") return null;
+    activeRequest.followUp ??= activeRequest.settled.then(() => stillCurrent() ? loadThreads() : null);
+    return activeRequest.followUp;
+  }
+  let finishRequest;
+  const settled = new Promise(resolve => { finishRequest = resolve; });
+  const request = { socket, epoch, scope, settled, followUp: null };
+  state.threadListSyncInFlight = request;
+  state.lastThreadListAttemptAt = Date.now();
   try {
-    const result = await rpc("thread/list", {
-      limit: 100,
-      archived: false,
-      sortKey: "recency_at",
-      sortDirection: "desc",
-      ...(indexedOnly ? { useStateDbOnly: true } : {})
+    const result = await readThreadManifest({
+      read: useIndex => rpc("thread/list", {
+        limit: 100,
+        archived: false,
+        modelProviders: [],
+        sortKey: "recency_at",
+        sortDirection: "desc",
+        ...(useIndex ? { useStateDbOnly: true } : {})
+      }),
+      useIndex: mode !== "full",
+      shouldReconcile: data => mode === "background" && scanOnlyThreads(data, scanned).length > 0,
+      allowScan: () => {
+        if (mode === "index" || !stillCurrent()) return false;
+        const now = Date.now();
+        if (mode === "background" && (document.hidden || now - state.lastThreadListScanAt < MANIFEST_SCAN_COOLDOWN_MS)) return false;
+        state.lastThreadListScanAt = now;
+        return true;
+      }
     });
-    const threads = result?.data || [];
-    if (indexedOnly && !threads.length) return false;
+    if (!stillCurrent()) return null;
+    if (!result) return false;
+    const retained = result.indexed ? scanOnlyThreads(result.data, scanned) : [];
+    if (!result.indexed) state.lastFullThreadManifest = { scope, data: result.data };
+    const threads = retained.length
+      ? [...result.data, ...retained].sort((left, right) => threadTimestamp(right) - threadTimestamp(left))
+      : result.data;
     state.threads = mergeCurrentThreadIntoList(threads);
     for (const thread of state.threads) {
       if (!thread?.id) continue;
@@ -2120,20 +2196,20 @@ async function loadThreads({ indexedOnly = false } = {}) {
         }, false);
       }
     }
-    state.lastThreadListSyncAt = Date.now();
     renderProjectOptions();
     renderThreads();
     prewarmThreadCaches();
     return true;
   } finally {
-    state.threadListSyncInFlight = false;
+    if (state.threadListSyncInFlight === request) state.threadListSyncInFlight = null;
+    finishRequest();
   }
 }
 
 function refreshThreadManifestIfDue() {
-  if (!state.connected || state.desktopBridgeConnected!==true || state.needsConnectionSettingsRefresh || state.threadListSyncInFlight) return;
-  if (Date.now() - state.lastThreadListSyncAt < MANIFEST_REFRESH_MS) return;
-  loadThreads().catch(() => {});
+  if (document.hidden || !state.connected || state.desktopBridgeConnected!==true || state.needsConnectionSettingsRefresh || state.initialSettingsLoading) return;
+  if (Date.now() - state.lastThreadListAttemptAt < MANIFEST_REFRESH_MS) return;
+  void loadThreads({ mode: "background" }).catch(() => {});
 }
 
 function prewarmThreadCaches() {
@@ -3782,7 +3858,7 @@ function handleNotification(notification) {
   }
 
   if (method === "thread/started") {
-    loadThreads();
+    refreshThreadManifestIfDue();
     return;
   }
 
@@ -3953,7 +4029,7 @@ function handleNotification(notification) {
       state.lastMessageAt = turnTimestamp(params.turn) || state.lastMessageAt || currentUnixSeconds();
       renderMessages(shouldStickToLiveOutput());
     }
-    loadThreads();
+    refreshThreadManifestIfDue();
     if (params.threadId && shouldAdvanceQueueAfterTurn(status)) {
       startNextQueuedSubmission(params.threadId).catch(() => {});
     }
@@ -4563,7 +4639,7 @@ function renderMessage(message) {
   const hasText = Boolean(String(message.text || "").trim());
   const body = message.role === "tool"
     ? escapeHtml(message.text || "")
-    : renderMarkdown(message.text || "");
+    : renderMarkdown(message.text || "", message.role === "assistant" && !state.currentThread?.draft ? state.currentThread?.id : null);
   const generation = renderImageGenerationStatus(message.imageGeneration);
   const images = renderMessageImages(message.images || []);
   const bubble = hasText ? `<div class="${bubbleClass}">${body}</div>` : "";
@@ -4593,7 +4669,7 @@ function patchStreamingMessage(message, scroll) {
   if (!item || !bubble) return false;
 
   invalidateWorkflow();
-  bubble.innerHTML = renderMarkdown(message.text || "");
+  bubble.innerHTML = renderMarkdown(message.text || "", state.currentThread?.draft ? null : state.currentThread?.id);
   item.classList.toggle("streaming-reply", Boolean(message.streamingReply));
   bindImagePlaceholders(item);
   bindMarkdownImages(item);
@@ -5746,12 +5822,22 @@ function createMarkdownRenderer() {
   const defaultImage =
     renderer.renderer.rules.image ||
     ((tokens, idx, options, env, self) => self.renderToken(tokens, idx, options));
+  const defaultValidateLink = renderer.validateLink.bind(renderer);
+  renderer.validateLink = value => defaultValidateLink(value) || Boolean(parseProjectFileLink(value));
 
   renderer.renderer.rules.link_open = (tokens, idx, options, env, self) => {
     const token = tokens[idx];
     const hrefIndex = token.attrIndex("href");
     if (hrefIndex >= 0) {
-      const href = safeUrl(token.attrs[hrefIndex][1], "link");
+      const original = token.attrs[hrefIndex][1];
+      if (env.downloadThreadId && parseProjectFileLink(original)) {
+        token.attrSet("href", "#chat-project-download");
+        token.attrSet("data-chat-project-file", original);
+        token.attrSet("data-chat-project-thread", env.downloadThreadId);
+        token.attrSet("title", t("files.linkSave"));
+        return defaultLinkOpen(tokens, idx, options, env, self);
+      }
+      const href = safeUrl(original, "link");
       if (href) {
         token.attrs[hrefIndex][1] = href;
         token.attrSet("target", "_blank");
@@ -5780,14 +5866,59 @@ function createMarkdownRenderer() {
   return renderer;
 }
 
-function renderMarkdown(value) {
+function renderMarkdown(value, downloadThreadId = null) {
   if (!markdownRenderer || !window.DOMPurify) return escapeHtml(value);
 
-  const dirty = markdownRenderer.render(String(value || ""));
+  const dirty = markdownRenderer.render(String(value || ""), { downloadThreadId });
   return window.DOMPurify.sanitize(dirty, {
     ADD_ATTR: ["target", "data-image-src"],
     FORBID_TAGS: ["style", "script", "iframe", "object", "embed"],
     ALLOW_DATA_ATTR: true
+  });
+}
+
+function bindChatFileDownloads() {
+  const client = createProjectFilesClient({ getToken: () => state.token, getAuthMode: () => state.authMode });
+  let busy = false;
+  els.messages.addEventListener("click", async event => {
+    const anchor = event.target?.closest?.("a[data-chat-project-file]");
+    if (!anchor || !els.messages.contains(anchor)) return;
+    event.preventDefault();
+    if (busy) return;
+    const link = parseProjectFileLink(anchor.dataset.chatProjectFile);
+    const threadId = anchor.dataset.chatProjectThread;
+    const token = state.token;
+    const current = () => Boolean(threadId && threadId === state.currentThread?.id && !state.currentThread?.draft && token === state.token);
+    if (!link || !current()) {
+      workflowNotice(t("files.linkUnavailable"));
+      return;
+    }
+    busy = true;
+    anchor.setAttribute("aria-busy", "true");
+    try {
+      const result = await saveChatProjectFile({
+        link, threadId, current,
+        showPicker: window.showSaveFilePicker?.bind(window),
+        resolveLink: client.resolveDownloadLink,
+        resolveUrl: (query, signal) => client.downloadUrl(query) || client.downloadTicket(query, signal),
+        browserDownload: (url, name) => {
+          const download = document.createElement("a");
+          download.href = url;
+          download.download = name;
+          download.rel = "noreferrer";
+          download.hidden = true;
+          document.body.append(download);
+          try { download.click(); } finally { download.remove(); }
+        },
+      });
+      if (result === "saved") workflowNotice(t("files.linkSaved"));
+      else if (result === "browser") workflowNotice(t("files.linkBrowserDownload"));
+    } catch (error) {
+      workflowNotice(t([400, 401, 403, 404, 409].includes(error?.status) ? "files.linkUnavailable" : "files.downloadFailed"));
+    } finally {
+      busy = false;
+      anchor.removeAttribute("aria-busy");
+    }
   });
 }
 

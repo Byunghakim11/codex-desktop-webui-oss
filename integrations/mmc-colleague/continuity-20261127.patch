@@ -1,0 +1,380 @@
+diff --git a/apps/viewer/src/useRemoteSession.ts b/apps/viewer/src/useRemoteSession.ts
+index 84c0bda..0cf6e90 100644
+--- a/apps/viewer/src/useRemoteSession.ts
++++ b/apps/viewer/src/useRemoteSession.ts
+@@ -36,8 +36,8 @@ import {
+   preserveDevelopmentConfig,
+   readDevelopmentConfig,
+ } from './developmentConfig'
+-import { isProductionHost, requestSessionConfig, requestSessionProof, SessionTicketAvailabilityError, SessionTicketError } from './productionSession'
+-import { captureRenewalAuthorization } from './remoteBridge'
++import { isProductionHost, isSharedSession, requestSessionConfig, requestSessionProof, SessionTicketAvailabilityError, SessionTicketError } from './productionSession'
++import { captureRenewalAuthorization, RemoteBridgeError, SHARED_PROOF_REQUEST_TIMEOUT_MS } from './remoteBridge'
+ import {
+   SIGNALING_RECOVERY_INITIAL_DELAY_MS,
+   canRecoverSignalingWithoutPeerRestart,
+@@ -61,7 +61,6 @@ const VIDEO_STATS_INTERVAL_MS = 1_000
+ const TICKET_TIMEOUT_MS = 10_000
+ const PROOF_RENEWAL_INTERVAL_MS = 120_000
+ const PROOF_RETRY_DELAY_MS = 2_000
+-const PROOF_RETRY_BUDGET_MS = 23_000
+ const RECOVERY_MAX_ATTEMPTS = 3
+ const RECOVERY_WINDOW_MS = 30_000
+ class TicketOperationCancelled extends Error {
+@@ -399,6 +398,7 @@ export function useRemoteSession(): RemoteSessionState {
+   const receivedVideoTrack = useRef<MediaStreamTrack | null>(null)
+   const ticketTimer = useRef<number | null>(null)
+   const proofRenewalTimer = useRef<number | null>(null)
++  const retainedProof = useRef<{ verify: () => boolean, dispose: () => void } | null>(null)
+   const renewalInFlight = useRef<{ cycle: number; promise: Promise<DevelopmentConnectionConfig> } | null>(null)
+   const recoveryBlocked = useRef(false)
+   const recoveryStartedAt = useRef<number | null>(null)
+@@ -746,6 +746,7 @@ export function useRemoteSession(): RemoteSessionState {
+     timingProbe.current.start()
+     void sampleVideoStats(peer, cycle)
+     videoStatsTimer.current = window.setInterval(() => {
++      if (retainedProof.current && !retainedProof.current.verify()) return
+       void sampleVideoStats(peer, cycle)
+     }, VIDEO_STATS_INTERVAL_MS)
+   }
+@@ -756,6 +757,7 @@ export function useRemoteSession(): RemoteSessionState {
+     connectionAbort.current = null
+     cancelTicketRequest()
+     stopProofRenewal()
++    stopRetainedProof()
+     pendingControlMove.current.clear()
+     controlBufferPeak.current = 0
+     isConnecting.current = false
+@@ -908,6 +910,12 @@ export function useRemoteSession(): RemoteSessionState {
+     proofRenewalTimer.current = null
+   }
+ 
++  function stopRetainedProof(): void {
++    const hold = retainedProof.current
++    retainedProof.current = null
++    hold?.dispose()
++  }
++
+   function blockRecovery(cycle: number, error: unknown): void {
+     if (cycle !== activeCycle.current) return
+     recoveryBlocked.current = true
+@@ -932,11 +940,11 @@ export function useRemoteSession(): RemoteSessionState {
+     const cancelled = new Promise<never>((_, reject) => { rejectAbort = reject })
+     const onAbort = () => rejectAbort(abort.signal.reason)
+     abort.signal.addEventListener('abort', onAbort, { once: true })
+-    ticketTimer.current = window.setTimeout(() => abort.abort(new Error('TICKET_DEADLINE')), Math.max(0, deadline - performance.now()))
++    ticketTimer.current = window.setTimeout(() => abort.abort(new SessionTicketAvailabilityError(504)), Math.max(0, deadline - performance.now()))
+     return Promise.race([request(abort.signal), cancelled]).then(value => {
+       if (abort.signal.aborted) throw abort.signal.reason
+       if (cycle !== activeCycle.current || ticketAbort.current !== abort) throw new TicketOperationCancelled('superseded')
+-      if (performance.now() >= deadline) throw new Error('TICKET_DEADLINE')
++      if (performance.now() >= deadline) throw new SessionTicketAvailabilityError(504)
+       return value
+     }).finally(() => {
+       abort.signal.removeEventListener('abort', onAbort)
+@@ -950,17 +958,39 @@ export function useRemoteSession(): RemoteSessionState {
+ 
+   function scheduleProofRenewal(cycle: number): void {
+     stopProofRenewal()
++    stopRetainedProof()
+     if (!isProduction.current || recoveryBlocked.current || cycle !== activeCycle.current || userDisconnected.current) return
+     proofRenewalTimer.current = window.setTimeout(() => {
+       proofRenewalTimer.current = null
+       const previous = config.current
+       if (!previous || cycle !== activeCycle.current || recoveryBlocked.current || userDisconnected.current) return
+-      const authorization = captureRenewalAuthorization()
+-      const retryUntil = Math.min(authorization?.expiresAt ?? 0, proofExpiresAt(previous.ticket))
+-      const remainingMs = retryUntil - Date.now()
+-      const timeoutMs = remainingMs > TICKET_TIMEOUT_MS + PROOF_RETRY_DELAY_MS
+-        ? Math.min(remainingMs, PROOF_RETRY_BUDGET_MS) : TICKET_TIMEOUT_MS
++      const asAuthorizationFailure = (error: unknown) => new SessionTicketError(
++        error instanceof RemoteBridgeError && error.remoteStatus === 'auth-required'
++          ? 'ACCESS_REAUTH_REQUIRED' : 'RESUME_PROOF_INVALID',
++      )
++      let authorization: ReturnType<typeof captureRenewalAuthorization> | null = null
++      try { if (isSharedSession()) authorization = captureRenewalAuthorization() }
++      catch (error) { blockRecovery(cycle, asAuthorizationFailure(error)); return }
++      const proofExpiry = proofExpiresAt(previous.ticket)
++      const validUntil = Math.min(authorization?.expiresAt ?? 0, proofExpiry)
++      const expired = () => new SessionTicketError(
++        authorization && authorization.expiresAt <= proofExpiry ? 'ACCESS_REAUTH_REQUIRED' : 'RESUME_PROOF_INVALID',
++      )
++      if (authorization && validUntil <= Date.now()) {
++        blockRecovery(cycle, expired())
++        return
++      }
++      const remainingMs = validUntil - Date.now()
++      const attemptMs = authorization ? SHARED_PROOF_REQUEST_TIMEOUT_MS : TICKET_TIMEOUT_MS
++      const retryBudgetMs = 2 * attemptMs + PROOF_RETRY_DELAY_MS + 1_000
++      const timeoutMs = remainingMs > 0 ? Math.min(remainingMs, retryBudgetMs) : TICKET_TIMEOUT_MS
+       const deadline = performance.now() + timeoutMs
++      const currentCycle = () => cycle === activeCycle.current && config.current === previous &&
++        !recoveryBlocked.current && !userDisconnected.current
++      const hasLivePeer = () => currentCycle() && recoveryStartedAt.current === null &&
++        peerConnection.current?.connectionState === 'connected' &&
++        canPreservePeerDuringSignalingRecovery() && webSocket.current?.readyState === WebSocket.OPEN &&
++        receivedVideoTrack.current?.readyState === 'live'
+       const operation = { cycle, promise: fetchForCycle(cycle, async signal => {
+         const renew = () => requestSessionProof(previous.permission ?? 'control', previous.sessionId, previous.ticket, signal)
+         try {
+@@ -970,13 +1000,9 @@ export function useRemoteSession(): RemoteSessionState {
+           // A fresh connection, a denied proof, or a lost transport keeps the existing policy.
+           if (!(error instanceof SessionTicketAvailabilityError) ||
+               (error.status !== undefined && ![502, 503, 504].includes(error.status)) || !authorization) throw error
+-          const canRetry = (delayMs: number) => cycle === activeCycle.current &&
+-            config.current === previous && !userDisconnected.current && !recoveryBlocked.current &&
+-            recoveryStartedAt.current === null && peerConnection.current?.connectionState === 'connected' &&
+-            canPreservePeerDuringSignalingRecovery() && webSocket.current?.readyState === WebSocket.OPEN &&
+-            receivedVideoTrack.current?.readyState === 'live' &&
+-            deadline - performance.now() > delayMs + TICKET_TIMEOUT_MS &&
+-            retryUntil - Date.now() > delayMs + TICKET_TIMEOUT_MS
++          const canRetry = (delayMs: number) => hasLivePeer() &&
++            deadline - performance.now() > delayMs + attemptMs &&
++            validUntil - Date.now() > delayMs + attemptMs
+           if (!canRetry(PROOF_RETRY_DELAY_MS)) throw error
+           authorization.assertCurrent(signal)
+           await waitForProofRetry(signal)
+@@ -985,7 +1011,12 @@ export function useRemoteSession(): RemoteSessionState {
+           return await renew()
+         }
+       }, timeoutMs).then(fresh => {
+-        if (cycle !== activeCycle.current || config.current !== previous || userDisconnected.current) throw new TicketOperationCancelled('superseded')
++        if (!currentCycle() || recoveryWindowExpired()) throw new TicketOperationCancelled('superseded')
++        if (authorization) {
++          if (Date.now() >= validUntil) throw expired()
++          try { authorization.assertCurrent(new AbortController().signal) }
++          catch (error) { throw asAuthorizationFailure(error) }
++        }
+         if (fresh.deviceId !== previous.deviceId || fresh.sessionId !== previous.sessionId || fresh.permission !== (previous.permission ?? 'control')) {
+           throw new SessionTicketError('RESUME_PROOF_INVALID')
+         }
+@@ -997,7 +1028,36 @@ export function useRemoteSession(): RemoteSessionState {
+       void operation.promise.then(() => {
+         if (renewalInFlight.current === operation && cycle === activeCycle.current && recoveryStartedAt.current === null && !userDisconnected.current) scheduleProofRenewal(cycle)
+       }).catch(error => {
+-        if (!(error instanceof TicketOperationCancelled) && renewalInFlight.current === operation && cycle === activeCycle.current && !userDisconnected.current) blockRecovery(cycle, error)
++        if (error instanceof TicketOperationCancelled || renewalInFlight.current !== operation || !currentCycle()) return
++        if (!(error instanceof SessionTicketAvailabilityError) || !authorization || !hasLivePeer() ||
++          (error.status !== undefined && ![429, 502, 503, 504].includes(error.status))) {
++          blockRecovery(cycle, error)
++          return
++        }
++        // A temporary issuer failure leaves the already-authorized peer usable up to its original deadline.
++        const proofAuthority = authorization
++        const verify = () => {
++          if (!currentCycle()) return false
++          if (Date.now() >= validUntil) {
++            blockRecovery(cycle, expired())
++            return false
++          }
++          try { proofAuthority.assertCurrent(new AbortController().signal) }
++          catch (failure) { blockRecovery(cycle, asAuthorizationFailure(failure)); return false }
++          return true
++        }
++        if (!verify()) return
++        const deadline = window.setTimeout(verify, validUntil - Date.now())
++        const observer = new MutationObserver(verify)
++        observer.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['content', 'name'] })
++        document.addEventListener('visibilitychange', verify)
++        window.addEventListener('focus', verify)
++        retainedProof.current = { verify, dispose: () => {
++          window.clearTimeout(deadline)
++          observer.disconnect()
++          document.removeEventListener('visibilitychange', verify)
++          window.removeEventListener('focus', verify)
++        } }
+       }).finally(() => {
+         if (renewalInFlight.current === operation) renewalInFlight.current = null
+       })
+@@ -1006,6 +1066,10 @@ export function useRemoteSession(): RemoteSessionState {
+ 
+   function takeRecoveryAttempt(): boolean {
+     if (recoveryBlocked.current || userDisconnected.current) return false
++    if (retainedProof.current) {
++      if (retainedProof.current.verify()) blockRecovery(activeCycle.current, new SessionTicketAvailabilityError())
++      return false
++    }
+     if (isProduction.current && (!config.current?.sessionId || !config.current.ticket)) {
+       blockRecovery(activeCycle.current, new SessionTicketError('RESUME_PROOF_INVALID'))
+       return false
+@@ -1269,6 +1333,7 @@ export function useRemoteSession(): RemoteSessionState {
+     if (stateRef.current !== 'control-active' || !grantedControlRef.current) {
+       return
+     }
++    if (retainedProof.current && !retainedProof.current.verify()) return
+     const activeConfig = config.current
+     const channel = controlChannel.current
+     if (!activeConfig || channel?.readyState !== 'open') {
+diff --git a/apps/viewer/src/remoteBridge.ts b/apps/viewer/src/remoteBridge.ts
+index ccb43a3..e670436 100644
+--- a/apps/viewer/src/remoteBridge.ts
++++ b/apps/viewer/src/remoteBridge.ts
+@@ -17,6 +17,7 @@ const META_NAMES = ['codex-remote-context', 'codex-remote-csrf', 'codex-remote-g
+ const REQUEST_LIMIT = 4 * 1024
+ const RESPONSE_LIMIT = 16 * 1024
+ const API_TIMEOUT_MS = 10_000
++export const SHARED_PROOF_REQUEST_TIMEOUT_MS = 13_000
+ interface Metadata {
+   readonly marker: Element
+   readonly context: string
+@@ -94,15 +95,11 @@ export function captureRemoteContext(signal = new AbortController().signal): ()
+ }
+ 
+ export function captureRenewalAuthorization() {
+-  try {
+-    const active = state()
+-    assertCurrent(active, new AbortController().signal)
+-    return {
+-      expiresAt: active.metadata.authExpiresAt,
+-      assertCurrent: (signal: AbortSignal) => assertCurrent(active, signal),
+-    }
+-  } catch {
+-    return null
++  const active = state()
++  assertCurrent(active, new AbortController().signal)
++  return {
++    expiresAt: active.metadata.authExpiresAt,
++    assertCurrent: (signal: AbortSignal) => assertCurrent(active, signal),
+   }
+ }
+ 
+@@ -288,8 +285,10 @@ async function requestJson(operation: 'ticket' | 'uac', body: unknown, signal?:
+   const abort = new AbortController()
+   const cancel = () => abort.abort(signal?.reason)
+   signal?.addEventListener('abort', cancel, { once: true })
+-  const timeout = window.setTimeout(() => abort.abort(new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', 504)), API_TIMEOUT_MS)
+-  const deadlineAt = performance.now() + API_TIMEOUT_MS
++  // Allow the broker's 10-second deadline to return across the network.
++  const timeoutMs = operation === 'ticket' && resumeTicket ? SHARED_PROOF_REQUEST_TIMEOUT_MS : API_TIMEOUT_MS
++  const timeout = window.setTimeout(() => abort.abort(new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', 504)), timeoutMs)
++  const deadlineAt = performance.now() + timeoutMs
+   const assertActive = () => {
+     assertCurrent(active, abort.signal)
+     if (performance.now() >= deadlineAt) throw new RemoteBridgeError('REMOTE_UNAVAILABLE', 'ticket-error', 504)
+@@ -307,6 +306,10 @@ async function requestJson(operation: 'ticket' | 'uac', body: unknown, signal?:
+       method: 'POST', credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: abort.signal,
+       headers: requestHeaders, body: text,
+     }).then(value => { if (abort.signal.aborted) cancelBody(value); return value }), abort.signal)
++    if (operation === 'ticket' && !initialTicket && !response.redirected && (response.status === 401 || response.status === 403)) {
++      assertCurrent(active, abort.signal)
++      throw denied(response.status, { code: response.headers.get('x-codex-remote-denial') })
++    }
+     assertActive()
+     const payload = await responseJson(response, abort.signal)
+     assertActive()
+@@ -322,7 +325,9 @@ async function requestJson(operation: 'ticket' | 'uac', body: unknown, signal?:
+     if (error instanceof DOMException && error.name === 'AbortError') throw error
+     const failure = error instanceof RemoteBridgeError ? error : new RemoteBridgeError('REMOTE_UNAVAILABLE')
+     if (operation === 'ticket') active.lastFailure = failure.remoteStatus
+-    publish(active, failure.remoteStatus)
++    const liveRenewalDelay = operation === 'ticket' && !initialTicket &&
++      active.observedTransport === 'connected' && failure.remoteStatus === 'ticket-error'
++    if (!liveRenewalDelay) publish(active, failure.remoteStatus)
+     throw failure
+   } finally {
+     if (response && !response.bodyUsed) cancelBody(response)
+diff --git a/apps/viewer/test/useRemoteSession.test.tsx b/apps/viewer/test/useRemoteSession.test.tsx
+index 7365e3a..d280be6 100644
+--- a/apps/viewer/test/useRemoteSession.test.tsx
++++ b/apps/viewer/test/useRemoteSession.test.tsx
+@@ -463,11 +463,56 @@ describe('useRemoteSession connection establishment watchdog', () => {
+     await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+     expect(requestSessionConfig).toHaveBeenCalledTimes(1)
+     expect(requestSessionProof).toHaveBeenCalledTimes(scenario === 'repeated failure' ? 2 : 1)
++    if (['proof expiring', 'access expiring', 'repeated failure'].includes(scenario)) {
++      // An unavailable issuer cannot revoke a healthy session whose current proof is still valid.
++      if (scenario === 'repeated failure') {
++        expect(peer.connectionState).toBe('connected')
++        expect(result.current.connectionState).toBe('control-active')
++        expect(result.current.errorCode).toBeNull()
++        await act(async () => { await vi.advanceTimersByTimeAsync(151_000) })
++        expect(requestSessionProof).toHaveBeenCalledTimes(2)
++        expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++      }
++      expect(result.current.errorCode).toBe(scenario === 'access expiring' ? 'ACCESS_REAUTH_REQUIRED' : 'RESUME_PROOF_INVALID')
++    }
+     expect(peer.connectionState).toBe('closed')
+     expect(FakeWebSocket.instances).toHaveLength(1)
+     unmount()
+   })
+ 
++  it.each(['proof', 'access'])('does not request a renewal after known %s expiry', async expired => {
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    keepControlPongs()
++    prepareSignedRenewal(expired === 'proof' ? 119_000 : 300_000, expired === 'access' ? 119_000 : 600_000)
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    const { peer } = await activateSession(result)
++    await act(async () => { await vi.advanceTimersByTimeAsync(121_000) })
++    expect(requestSessionProof).not.toHaveBeenCalled()
++    expect(peer.connectionState).toBe('closed')
++    expect(result.current.errorCode).toBe(expired === 'access' ? 'ACCESS_REAUTH_REQUIRED' : 'RESUME_PROOF_INVALID')
++    unmount()
++  })
++
++  it.each(['frame changed', 'signaling lost'])('closes a retained peer without a third ticket request: %s', async event => {
++    const { SessionTicketAvailabilityError } = await import('../src/productionSession')
++    vi.stubGlobal('RTCPeerConnection', ConnectedPeer)
++    keepControlPongs()
++    prepareSignedRenewal()
++    requestSessionProof.mockRejectedValue(new SessionTicketAvailabilityError(503))
++    const { result, unmount } = renderHook(() => useRemoteSession())
++    const { peer, socket } = await activateSession(result)
++    await act(async () => { await vi.advanceTimersByTimeAsync(125_000) })
++    expect(peer.connectionState).toBe('connected')
++    await act(async () => {
++      if (event === 'frame changed') document.querySelector('meta[name="codex-remote-generation"]')!.setAttribute('content', '2')
++      else socket.close()
++    })
++    expect(peer.connectionState).toBe('closed')
++    expect(requestSessionProof).toHaveBeenCalledTimes(2)
++    expect(requestSessionConfig).toHaveBeenCalledTimes(1)
++    unmount()
++  })
++
+   it.each(['success', 'early-success', 'auth', 'proof', 'unknown', 'disconnect', 'unmount'])('serializes an in-flight renewal and signaling recovery: %s', async outcome => {
+     const { SessionTicketError } = await import('../src/productionSession')
+     vi.stubGlobal('RTCPeerConnection', ConnectedPeer); keepControlPongs()
+diff --git a/apps/viewer/test/remoteBridge.integration.test.ts b/apps/viewer/test/remoteBridge.integration.test.ts
+index 7aa454b..87a5630 100644
+--- a/apps/viewer/test/remoteBridge.integration.test.ts
++++ b/apps/viewer/test/remoteBridge.integration.test.ts
+@@ -219,7 +219,7 @@ describe('first-party remote bridge boundaries', () => {
+     ])
+   })
+ 
+-  it('restores the last observed transport only after a transient failure has successfully renewed', async () => {
++  it('keeps the reported peer connected through a background ticket delay', async () => {
+     metadata()
+     const postMessage = vi.fn()
+     vi.stubGlobal('parent', { postMessage })
+@@ -234,9 +234,9 @@ describe('first-party remote bridge boundaries', () => {
+     const duringRenewal = postMessage.mock.calls.at(-1)
+     finish(json(proof))
+     await renewal
+-    expect(duringRenewal).toEqual([{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'ticket-error' }, window.location.origin])
++    expect(duringRenewal).toEqual([{ type: 'codex-webui:remote-state', version: 1, generation: 9, status: 'connected' }, window.location.origin])
+     bridge.publishRemoteSessionState('control-active', false, 'stale localized ticket failure')
+-    expect(postMessage.mock.calls.map(([message]) => message.status)).toEqual(['connected', 'ticket-error', 'connected'])
++    expect(postMessage.mock.calls.map(([message]) => message.status)).toEqual(['connected'])
+   })
+ 
+   it('uses the most recent observed transport status when a proof succeeds after transport changed', async () => {
+@@ -273,6 +273,18 @@ describe('first-party remote bridge boundaries', () => {
+     await expect(bridge.requestRemoteSessionTicket('control')).rejects.toMatchObject({ code: 'REMOTE_UNAVAILABLE', remoteStatus: 'ticket-error', status })
+   })
+ 
++  it.each([
++    [401, '', 'auth-required'],
++    [403, 'RESUME_PROOF_INVALID', 'new-session-required'],
++  ] as const)('rejects a renewal immediately on HTTP %s despite a stalled denial body', async (status, code, remoteStatus) => {
++    metadata()
++    const body = new ReadableStream({ pull() { return new Promise<void>(() => {}) } })
++    vi.stubGlobal('fetch', vi.fn(async () => new Response(body, {
++      status, headers: { 'content-type': 'application/json', 'x-codex-remote-denial': code },
++    })))
++    await expect(bridge.requestRemoteSessionTicket('control', 'session_test', 'prior.signed.proof')).rejects.toMatchObject({ status, remoteStatus })
++  })
++
+   it('does not message an unframed or standalone parent', () => {
+     const postMessage = vi.spyOn(window, 'postMessage')
+     bridge.publishRemoteSessionState('control-active', false, null)

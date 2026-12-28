@@ -58,6 +58,33 @@ export class ProjectFiles {
     return { root, rootIdentity:identity(stat), rootRevision, threadId:thread.id, rootName:path.basename(root) };
   }
   publicContext(context) { return { threadId:context.threadId, rootRevision:context.rootRevision, rootName:context.rootName }; }
+  async resolveDownloadLink(scope, { threadId, reference }, signal) {
+    if (typeof reference !== "string" || !reference || reference.length > 4096 || /[\\\x00-\x1f\x7f]/.test(reference)) {
+      throw fileError(400, "INVALID_PATH");
+    }
+    const context = await this.context(scope, { threadId }, signal);
+    let relative = reference;
+    if (reference.startsWith("/") || /^[A-Za-z]:\//.test(reference)) {
+      const root = canonicalKey(context.root).replaceAll("\\", "/");
+      const prefix = canonicalKey(reference.slice(0, root.length));
+      if (reference[root.length] !== "/") throw fileError(403, "DOWNLOAD_LINK_OUTSIDE_PROJECT");
+      if (prefix !== root) {
+        if (process.platform !== "win32" || prefix.toLowerCase() !== root.toLowerCase()) {
+          throw fileError(403, "DOWNLOAD_LINK_OUTSIDE_PROJECT");
+        }
+        // Verify the actual Windows directory before accepting a differently cased link.
+        const canonical = await fs.realpath(prefix).catch(() => null);
+        checkAbort(signal);
+        if (!canonical || canonicalKey(canonical) !== canonicalKey(context.root)) {
+          throw fileError(403, "DOWNLOAD_LINK_OUTSIDE_PROJECT");
+        }
+      }
+      relative = reference.slice(root.length + 1);
+    }
+    if (!safeRelativePath(relative)) throw fileError(400, "INVALID_PATH");
+    if (hiddenProjectPath(relative)) throw fileError(403, "FILE_RESTRICTED");
+    return { threadId: context.threadId, path: relative, rootRevision: context.rootRevision };
+  }
   async open(scope, query, kind="file", signal) {
     checkAbort(signal);
     if (this.active>=4) throw fileError(429,"FILES_BUSY");

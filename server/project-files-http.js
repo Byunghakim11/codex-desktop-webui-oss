@@ -4,6 +4,23 @@ import { FILE_LIMITS, attachmentName, fileError } from "./file-preview-policy.js
 import { DownloadSnapshots, fileVersion, singleByteRange } from "./download-snapshots.js";
 import { WorkbookService } from "./workbook-service.js";
 
+async function readDownloadRequest(req) {
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > 8192) throw fileError(413, "REQUEST_TOO_LARGE");
+    chunks.push(chunk);
+  }
+  try {
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!body || Array.isArray(body) || typeof body !== "object") throw new Error();
+    return body;
+  } catch {
+    throw fileError(400, "TICKET_REQUEST_INVALID");
+  }
+}
+
 export async function serveProjectFiles(req,res,url,scope,files,tickets) {
   let opened,snapshot;const abort=new AbortController(),cancel=()=>abort.abort(),signal=abort.signal;req.once("aborted",cancel);res.once("close",cancel);
   res.setHeader("Cache-Control","private, no-store");
@@ -19,10 +36,17 @@ export async function serveProjectFiles(req,res,url,scope,files,tickets) {
     }
     if(!scope)throw fileError(401,"AUTH_REQUIRED");
     let query=ticket?.query||Object.fromEntries(["threadId","path","rootRevision","search"].map(key=>[key,url.searchParams.has(key)?url.searchParams.get(key):undefined]));
-    if(action==="download-ticket") {
-      if(req.method!=="POST"||req.headers["x-codex-files"]!=="1"||!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||"")||!tickets)throw fileError(400,"TICKET_REQUEST_INVALID");
-      let bytes=0,chunks=[];for await(const chunk of req){bytes+=chunk.length;if(bytes>8192)throw fileError(413,"REQUEST_TOO_LARGE");chunks.push(chunk);}
-      try{const body=JSON.parse(Buffer.concat(chunks).toString("utf8"));query={threadId:body.threadId,path:body.path,rootRevision:body.rootRevision};}catch{throw fileError(400,"TICKET_REQUEST_INVALID");}
+    if (action === "download-link" || action === "download-ticket") {
+      if(req.method!=="POST"||req.headers["x-codex-files"]!=="1"||!/^application\/json(?:;|$)/i.test(req.headers["content-type"]||""))throw fileError(400,"TICKET_REQUEST_INVALID");
+      const body = await readDownloadRequest(req);
+      if (action === "download-link") {
+        if (Object.keys(body).length !== 2 || !Object.hasOwn(body, "threadId") || !Object.hasOwn(body, "reference")) throw fileError(400, "INVALID_PATH");
+        const resolved = await files.resolveDownloadLink(scope, body, signal);
+        if (!signal.aborted) json(200, resolved);
+        return;
+      }
+      if (!tickets) throw fileError(400, "TICKET_REQUEST_INVALID");
+      query={threadId:body.threadId,path:body.path,rootRevision:body.rootRevision};
       opened=await files.open(scope,query,"file",signal);if(opened.stat.size>BigInt(FILE_LIMITS.downloadBytes))throw fileError(413,"FILE_TOO_LARGE");
       const key=tickets.issue(scope,query,fileVersion(opened.stat));if(!signal.aborted)json(200,{url:`/api/project-files/download?ticket=${key}`,expiresIn:60});return;
     }

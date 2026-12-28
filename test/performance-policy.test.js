@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadInitialView, restoreOwnedThread, recoverThreadPage, shouldRecoverThread, latestCachedPage } from "../public/performance-policy.js";
+import { loadInitialView, restoreOwnedThread, recoverThreadPage, shouldRecoverThread, latestCachedPage, readThreadManifest, scanOnlyThreads } from "../public/performance-policy.js";
 import { ReadRequestCoalescer } from "../server/read-request-coalescer.js";
 
 test("linked conversation starts and becomes ready without waiting for slow manifest",async()=>{
@@ -34,24 +34,96 @@ test("indexed sidebar results arrive while opening the last conversation is stil
   await startup;
 });
 
-test("empty or unavailable index uses the existing scan after foreground work", async () => {
-  for (const indexedFailure of [false, true]) {
-    const events = [];
+test("empty index uses the scan after conversation and settings work settle", async () => {
+  const events = [];
+  let finishSettings;
+  const settings = new Promise(resolve => { finishSettings = resolve; });
+  const startup = loadInitialView({
+    openExplicit: async () => { events.push("foreground done"); return false; },
+    loadIndexedManifest: async () => false,
+    loadManifest: async () => { events.push("scan"); return true; },
+    loadSettings: () => settings,
+    afterSettings() { events.push("settings done"); },
+    openFallback: async () => { events.push("open from list"); },
+    onError: error => assert.fail(error)
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(events, ["foreground done"]);
+  finishSettings([]);
+  await startup;
+  assert.deepEqual(events, ["foreground done", "settings done", "scan", "open from list"]);
+});
+
+test("startup index timeout or a skipped request never launches the full scan", async () => {
+  const timeout = Object.assign(new Error("RPC timeout"), { code: "RPC_TIMEOUT" });
+  for (const skipped of [false, true]) {
+    const errors = [];
     await loadInitialView({
-      openExplicit: async () => { await Promise.resolve(); events.push("foreground done"); return false; },
+      openExplicit: async () => false,
       loadIndexedManifest: async () => {
-        events.push("index");
-        if (indexedFailure) throw new Error("index unavailable");
-        return false;
+        if (skipped) return null;
+        throw timeout;
       },
-      loadManifest: async () => { events.push("scan"); },
+      loadManifest: () => assert.fail("do not scan after a timeout or skipped request"),
       loadSettings: async () => [],
       afterSettings() {},
-      openFallback: async () => { events.push("open from list"); },
-      onError: error => assert.fail(error)
+      openFallback: () => assert.fail("no list has arrived"),
+      onError: error => errors.push(error)
     });
-    assert.deepEqual(events, ["index", "foreground done", "scan", "open from list"]);
+    assert.deepEqual(errors, skipped ? [] : [timeout]);
   }
+});
+
+test("routine sidebar reads use the index and stay off disk when recovery is deferred", async () => {
+  for (const empty of [false, true]) {
+    const calls = [];
+    const indexed = { data: empty ? [] : [{ id: "recent" }] };
+    const result = await readThreadManifest({
+      read: async useIndex => { calls.push(useIndex); return indexed; },
+      allowScan: () => false
+    });
+    assert.deepEqual(result, empty ? null : { data: indexed.data, indexed: true });
+    assert.deepEqual(calls, [true]);
+  }
+});
+
+test("sidebar can scan after an empty or unsupported index, but never after a transport failure", async () => {
+  for (const status of ["empty", -32602, "RPC_TIMEOUT", "malformed"]) {
+    const calls = [];
+    const scan = { data: [{ id: "legacy" }] };
+    const read = async useIndex => {
+      calls.push(useIndex);
+      if (!useIndex) return scan;
+      if (status === "empty") return { data: [] };
+      if (status === "malformed") return {};
+      throw Object.assign(new Error(String(status)), { code: status });
+    };
+    if (status === "empty" || status === -32602) {
+      assert.deepEqual(await readThreadManifest({ read }), { data: scan.data, indexed: false });
+      assert.deepEqual(calls, [true, false]);
+    } else {
+      await assert.rejects(() => readThreadManifest({ read }));
+      assert.deepEqual(calls, [true]);
+    }
+  }
+});
+
+test("an index missing known conversations preserves them until a full scan can reconcile", async () => {
+  const indexed = [{ id: "recent", name: "Updated" }];
+  const scanned = [{ id: "recent", name: "Old" }, { id: "legacy" }];
+  const calls = [];
+  const read = async useIndex => {
+    calls.push(useIndex);
+    return { data: indexed };
+  };
+  const shouldReconcile = data => scanOnlyThreads(data, scanned).length > 0;
+  const deferred = await readThreadManifest({ read, shouldReconcile, allowScan: () => false });
+  assert.deepEqual(deferred, { data: indexed, indexed: true });
+  assert.deepEqual(scanOnlyThreads(deferred.data, scanned), [{ id: "legacy" }]);
+  assert.deepEqual(calls, [true]);
+  const reconciled = await readThreadManifest({ read, shouldReconcile });
+  assert.deepEqual(reconciled, { data: indexed, indexed: false });
+  assert.deepEqual(calls, [true, true, false]);
 });
 
 test("latest recovery fills unknown gaps and reestablishes a disjoint window",async()=>{

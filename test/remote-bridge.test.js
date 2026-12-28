@@ -263,6 +263,7 @@ test('proof denial never falls back to a new session and blocks further automati
   const renewal = () => api(ctx, { requestId: `resume_000000000${calls}`, body: { permission: 'control', sessionId: 'session_initial1' }, headers: { 'x-mirror-resume-ticket': token() } });
   const denial = await bridge.handle(renewal());
   assert.equal(denial.status, 403);
+  assert.equal(denial.headers.get('x-codex-remote-denial'), 'RESUME_PROOF_INVALID');
   assert.equal((await denial.json()).code, 'RESUME_PROOF_INVALID');
   assert.equal((await bridge.handle(renewal())).status, 409);
   assert.equal((await bridge.handle(api(ctx, { requestId: 'new_after_denial1' }))).status, 409);

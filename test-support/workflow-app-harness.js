@@ -15,7 +15,7 @@ export function liveHarness(){
     logTurnDebug:noop,currentUnixSeconds:()=>1,streamingRenderBatcher:{schedule:noop,cancel:noop},
     renderMessages:noop,scheduleCurrentThreadSync:noop,ensureReplyProgressIndicator:noop,
     updateSendMode:noop,setThreadActivity:noop,notifyTurnCompletion:noop,stopReplyProgress:noop,
-    loadThreads:noop,shouldAdvanceQueueAfterTurn:()=>false,formatStatus:x=>typeof x==="string"?x:"completed",
+    refreshThreadManifestIfDue:noop,shouldAdvanceQueueAfterTurn:()=>false,formatStatus:x=>typeof x==="string"?x:"completed",
     turnTimestamp:()=>1,formatStatusLabel:x=>x,els:{threadMeta:{}},invalidateWorkflow:noop,
     itemTimestamp:()=>1,parseAutomationHeartbeat:()=>null,parseAutomationHeartbeatResult:()=>null,parseQuestionReply:()=>null,
   });

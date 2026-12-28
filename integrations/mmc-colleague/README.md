@@ -10,9 +10,15 @@ at commit `63dde81eb7c96ca8524850fba95dcbd23b9abb7a`. The original
 [Apache-2.0 license](UPSTREAM_LICENSE) and [notice](UPSTREAM_NOTICE) apply to
 the upstream-derived changes. No hosted deployments or prebuilt bundles are included.
 
-On a fresh checkout of that revision, apply `overlay.patch` and then
-`save-as-20261118.patch` with `git -c core.autocrlf=false apply`. Install
-locked dependencies with `npm ci` and run `npm run typecheck --workspace @mirror/viewer`.
+On a fresh checkout of that revision, run `git -c core.autocrlf=false apply` for each patch in this order:
+
+1. `overlay.patch`
+2. `save-as-20261118.patch`
+3. `renewal-20261125.patch`
+4. `continuity-20261127.patch`
+5. `deferred-renewal-20261203.patch`
+
+Install locked dependencies with `npm ci` and run `npm run typecheck --workspace @mirror/viewer`.
 Build that workspace with `--base=/_remote/` and an operator-provided
 `VITE_SIGNALING_WS_URL` matching the registered service.
 
