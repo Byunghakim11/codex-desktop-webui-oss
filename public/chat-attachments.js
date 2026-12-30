@@ -384,6 +384,22 @@ export class ChatAttachmentController {
 
   // ---------------------------------------------------------------- remove / retry
 
+  // Forget only this draft's reference. A possibly delivered file must stay on the server.
+  detach(clientId) {
+    const record = this.#items.get(clientId);
+    if (!record || this.#disposed) return false;
+    if (this.#send && !this.#send.unknown) return false;
+    this.#drop(record);
+    record.abort?.abort();
+    if (this.#send && !this.#items.size) {
+      this.#sendIds.delete(this.#send.signature);
+      this.#send = null;
+    }
+    this.#notify();
+    this.#flushIdle();
+    return true;
+  }
+
   remove(clientId) {
     const record = this.#items.get(clientId);
     if(!record) return Promise.resolve({ ok: false, error: "missing" });
@@ -408,10 +424,13 @@ export class ChatAttachmentController {
 
     const id = record.id;
     const context = record.context;
+    if (record.removing) return Promise.resolve({ok:false,error:"removing"});
+    record.removing = true;
     return (async () => {
       try {
         await this.#transport.remove({ id, context });
       } catch(error) {
+        record.removing = false;
         record.error = typeof error?.code === "string" && error.code ? error.code : "remove-failed";
         this.#notify();
         return { ok: false, error: record.error };
@@ -491,6 +510,7 @@ export class ChatAttachmentController {
       return Promise.reject(failure("send-in-progress"));
     }
 
+    if ([...this.#items.values()].some(record=>record.removing)) return Promise.reject(failure("removing"));
     // Lock before the first await so no add/remove/retry can mutate the captured set.
     const send = { context: requested, items: [], plan: null, promise: null, clientSendId: "", signature: "", unknown: false };
     this.#send = send;

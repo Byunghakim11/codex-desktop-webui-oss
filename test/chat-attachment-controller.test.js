@@ -295,6 +295,24 @@ test("prepareSend rejects project changes and mismatched thread bindings", async
   controller.dispose();
 });
 
+test("explicit local removal releases a lost send only after the last attachment", async () => {
+  const fake = fakeTransport({ auto:true });
+  const {controller}=makeController({fake});
+  controller.addFiles([file("a.pdf",20,"application/pdf"),file("b.pdf",30,"application/pdf")],"picker");
+  await flush();
+  const plan=await controller.prepareSend(makeContext());
+  const [a,b]=controller.snapshot();
+  assert.equal(controller.detach(a.clientId),false);
+  plan.fail({unknown:true});
+  assert.equal(controller.detach(a.clientId),true);
+  assert.equal(controller.locked,true);
+  assert.equal(controller.detach(b.clientId),true);
+  assert.equal(controller.locked,false);
+  assert.equal(fake.calls.remove.length,0);
+  assert.equal(controller.reconcileSend(plan.clientSendId,{status:"accepted"}).ok,false);
+  assert.equal(controller.snapshot().length,0);
+});
+
 test("unknown sends stay locked and never auto retry until an authoritative outcome", async () => {
   const fake = fakeTransport({ auto: true });
   const { controller } = makeController({ fake });
@@ -362,7 +380,9 @@ test("remove deletes ready attachments on the server and reports a failed deleti
   const second = makeController({ fake: working });
   second.controller.addFiles([file("b.pdf", 20, "application/pdf")], "picker");
   await flush();
-  assert.deepEqual(await second.controller.remove(second.controller.snapshot()[0].clientId), { ok: true, status: "removed" });
+  const removing = second.controller.remove(second.controller.snapshot()[0].clientId);
+  await assert.rejects(second.controller.prepareSend(makeContext()), { code: "removing" });
+  assert.deepEqual(await removing, { ok: true, status: "removed" });
   assert.deepEqual(second.controller.snapshot(), []);
   assert.deepEqual(working.calls.remove.map((request) => request.id), ["srv-1"]);
   first.controller.dispose();

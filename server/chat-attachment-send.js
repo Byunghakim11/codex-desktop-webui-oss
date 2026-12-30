@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {mkdir,open,readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
+import {verifiedRuntimeChild} from './runtime-directory.js';
 
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const uuid=value=>typeof value==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
@@ -18,8 +19,8 @@ export class AttachmentSendLedger{
  constructor({dataDir}){this.dataDir=dataDir;this.dir=path.join(dataDir,'chat-attachment-sends');}
  async directory(){
   const base=await realpath(this.dataDir);this.dir=path.join(base,'chat-attachment-sends');
-  await mkdir(this.dir,{recursive:true,mode:0o700});const s=await lstat(this.dir);
-  if(s.isSymbolicLink()||!s.isDirectory()||path.resolve(await realpath(this.dir))!==path.resolve(this.dir))throw failure('ATTACHMENT_LEDGER_UNAVAILABLE');
+  await mkdir(this.dir,{recursive:true,mode:0o700});
+  await verifiedRuntimeChild(this.dir,()=>failure('ATTACHMENT_LEDGER_UNAVAILABLE'));
  }
  key(principal,id){if(!principal||!uuid(id))throw failure('INVALID_SEND_ID');return path.join(this.dir,hash(principal+'\0'+id)+'.json');}
  async read(file){try{const s=await lstat(file);if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>8192)throw failure('ATTACHMENT_LEDGER_UNAVAILABLE');return JSON.parse(await readFile(file,'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}}

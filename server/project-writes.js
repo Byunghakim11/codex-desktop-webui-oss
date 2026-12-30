@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { verifiedRuntimeChild } from "./runtime-directory.js";
 import { fileError, safeRelativePath } from "./file-preview-policy.js";
 
 // Orchestrator for the project mutations (mkdir / upload / save-text) and the read-only edit-open.
@@ -145,8 +146,10 @@ class RuntimeBase {
     return this.#ready;
   }
   async #prepare() {
-    const canonical = await canonicalDataDir(this.#dataDir);
-    const base = path.join(canonical, "project-writes");
+    const requested = path.join(await canonicalDataDir(this.#dataDir), "project-writes");
+    await fs.mkdir(requested, { recursive: true, mode: 0o700 });
+    const base = await verifiedRuntimeChild(requested, () => deny(403, "STAGE_INVALID"));
+    const canonical = path.dirname(base);
     const staging = path.join(base, "staging");
     const operations = path.join(base, "operations");
     for (const dir of [base, staging, operations]) {
@@ -156,7 +159,8 @@ class RuntimeBase {
       if (process.platform !== "win32" && (Number(stat.mode) & 0o077) !== 0) await fs.chmod(dir, 0o700).catch(() => {});
       await assertNoLinks(canonical, dir);
     }
-    return { canonical, base, staging, operations };
+    const writerDataDir = base === requested ? this.#dataDir : canonical;
+    return { canonical, base, staging, operations, writerDataDir };
   }
 }
 
@@ -771,7 +775,7 @@ export class ProjectWrites {
         let result;
         try {
           result = await this.runWriter({
-            dataDir: this.dataDir,
+            dataDir: runtime.writerDataDir,
             operation,
             signal: args.signal,
             authorizePrepared: async prepared => {

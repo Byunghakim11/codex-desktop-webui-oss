@@ -310,17 +310,40 @@ function logConnectionObservation(detail){
 }
 
 function setupChatAttachments() {
-  registerMessages(chatAttachmentMessages);
+  if (!chatAttachmentController) registerMessages(chatAttachmentMessages);
   attachmentDraftId=crypto.randomUUID();
   chatAttachmentController=new ChatAttachmentController({contextProvider:currentAttachmentContext,onChange:()=>renderImageTray(),
     transport:{upload:uploadChatFile,remove:async({id,context})=>{
-      const response=await fetch(attachmentApiUrl(context,id),{method:"DELETE",headers:{"x-codex-webui":"1"}});
+      const response=await fetch(attachmentApiUrl(context,id),{method:"DELETE",headers:{"x-codex-webui":"1"},signal:AbortSignal.timeout(5000)});
       if(!response.ok)throw Object.assign(new Error("Attachment removal failed"),{code:"REMOVE_FAILED"});
     }}
   });
 }
 
+function clearAttachmentDraft(promptKey) {
+  if (state.sendingThreadId || state.interruptingTurnId) return false;
+  if (!pendingAttachmentCount()) return true;
+  if (!window.confirm(t(promptKey))) return false;
+  chatAttachmentController?.dispose();
+  attachmentSendTicket = null;
+  revokeImagePreviews(state.pendingImages);
+  state.pendingImages = [];
+  setupChatAttachments();
+  renderImageTray();
+  updateSendMode();
+  return true;
+}
+
 function renderFileAttachmentChips() {
+  if (pendingAttachmentCount()) {
+    const clear = document.createElement("button");
+    clear.type = "button";
+    clear.className = "attachment-reconcile";
+    clear.textContent = t("attachment.clear");
+    clear.disabled = Boolean(state.sendingThreadId);
+    clear.onclick = () => clearAttachmentDraft("attachment.confirmClear");
+    els.imageTray.prepend(clear);
+  }
   for(const file of chatAttachmentController?.snapshot() || []){
     const chip=document.createElement("div");chip.className=`image-chip file-attachment-chip ${file.status}`;chip.dataset.attachmentId=file.clientId;
     const icon=document.createElement("span");icon.className="file-attachment-icon";icon.textContent="▤";icon.setAttribute("aria-hidden","true");
@@ -336,17 +359,39 @@ function renderFileAttachmentChips() {
       retry.onclick=()=>chatAttachmentController.retry(file.clientId);chip.append(retry);
     }
     const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.title=t("attachment.remove");remove.setAttribute("aria-label",t("attachment.remove"));
-    remove.disabled=Boolean(state.sendingThreadId)||["sending","unknown"].includes(file.status);
-    remove.onclick=async()=>{const result=await chatAttachmentController.remove(file.clientId);if(!result.ok)workflowNotice(t("attachment.error",{code:result.error}));};
+    remove.disabled=Boolean(state.sendingThreadId)||file.status==="sending";
+    remove.onclick=async()=>{
+      const controller = chatAttachmentController;
+      if (state.sendingThreadId) return;
+      if (file.status === "unknown") {
+        if (!window.confirm(t("attachment.detach"))) return;
+        if (controller.detach(file.clientId) && !controller.locked) {
+          attachmentSendTicket = null;
+          attachmentDraftId = crypto.randomUUID();
+        }
+      } else {
+        remove.disabled = true;
+        const result = await controller.remove(file.clientId);
+        if (controller !== chatAttachmentController || result.error === "removing") return;
+        if (!result.ok && controller.detach(file.clientId)) workflowNotice(t("attachment.localOnly"));
+      }
+      updateSendMode();
+    };
     chip.append(remove);els.imageTray.append(chip);
   }
   if(chatAttachmentController?.snapshot().some(file=>file.status==="unknown")){
     const check=document.createElement("button");check.type="button";check.className="attachment-reconcile";check.textContent=t("attachment.check");
     check.onclick=async()=>{
-      if(!attachmentSendTicket)return;
+      const ticket=attachmentSendTicket;
+      if(!ticket)return;
+      if(ticket.conflict){workflowNotice(t("attachment.conflict"));return;}
       try{
-        const outcome=await rpc("webui/attachment-send/status",{clientSendId:attachmentSendTicket.clientSendId});
-        chatAttachmentController.reconcileSend(attachmentSendTicket.clientSendId,outcome);
+        const outcome=await rpc("webui/attachment-send/status",{clientSendId:ticket.clientSendId});
+        if (ticket !== attachmentSendTicket) return;
+        if (!chatAttachmentController.reconcileSend(ticket.clientSendId,outcome).ok) {
+          workflowNotice(t("attachment.stillUnknown"));
+          return;
+        }
         workflowNotice(t(outcome.status==="accepted"?"attachment.reconciled":"attachment.stillUnknown"));
         if(outcome.status==="accepted"){
           const deliveredImages=attachmentSendTicket.images || [];
@@ -354,7 +399,7 @@ function renderFileAttachmentChips() {
           revokeImagePreviews(deliveredImages);renderImageTray();
           attachmentSendTicket=null;attachmentDraftId=crypto.randomUUID();
         }
-      }catch{workflowNotice(t("attachment.stillUnknown"));}
+      }catch{if(ticket===attachmentSendTicket)workflowNotice(t("attachment.stillUnknown"));}
     };els.imageTray.append(check);
   }
 }
@@ -791,6 +836,8 @@ async function boot() {
     onError: (error) => addSystemMessage(error?.message || t("ui.context.unavailable"))
   });
   dirtyGuard = createDirtyGuard({
+    confirm: ({reasons}) => reasons.length === 1 && reasons[0] === "attachmentDraft" &&
+      clearAttachmentDraft("attachment.switch"),
     probes: {
       attachmentDraft: () => pendingAttachmentCount() > 0,
       pendingCommit: () => Boolean(state.sendingThreadId || state.interruptingTurnId),
@@ -1085,6 +1132,7 @@ function bindUi() {
   setupBackButtonGuard();
   updateFullscreenToggle();
   els.newThread.addEventListener("click", () => {
+    if (pendingAttachmentCount() && !clearAttachmentDraft("attachment.switch")) return;
     if (createThread() === false) return;
     if (state.workspaceBrowserAvailable) openWorkspacePicker();
   });
@@ -1112,7 +1160,7 @@ function bindUi() {
   document.addEventListener("fullscreenchange", updateFullscreenToggle);
   document.addEventListener("webkitfullscreenchange", updateFullscreenToggle);
   els.projectSelect.addEventListener("change", () => {
-    if (pendingAttachmentCount() || state.sendingThreadId) { setProjectSelection(state.currentThread?.cwd || ""); workflowNotice(t("draft.attachments-or-send")); return; }
+    if (!clearAttachmentDraft("attachment.switch")) { setProjectSelection(state.currentThread?.cwd || ""); return; }
     if (state.currentThread?.draft) {
       state.currentThread.cwd = els.projectSelect.value;
       loadPermissionModes(state.currentThread.cwd).catch((error) => addSystemMessage(error.message));
@@ -3115,6 +3163,10 @@ async function resumeCurrentThread(options = {}) {
 
 async function sendTurn(text, { queue = false, expectedActiveTurnId = null } = {}) {
   if (state.sendingThreadId) return;
+  if (chatAttachmentController?.locked) {
+    workflowNotice(t("attachment.stillUnknown"));
+    return;
+  }
   const draftTicket = composerDrafts?.beginSend();
   let sendConfirmed = false;
   let fileSendPlan = null;
@@ -3174,7 +3226,6 @@ async function sendTurn(text, { queue = false, expectedActiveTurnId = null } = {
       return;
     }
     if (chatAttachmentController?.snapshot().length) {
-      attachmentSendTicket=null;
       fileSendPlan=await chatAttachmentController.prepareSend(currentAttachmentContext());
       attachmentSendTicket={...fileSendPlan,images:images.slice()};
     }
@@ -3243,13 +3294,23 @@ async function sendTurn(text, { queue = false, expectedActiveTurnId = null } = {
     }
   } catch(error) {
     if(fileSendPlan&&!sendConfirmed){
-      const definite=Boolean(error?.code)&&!['ATTACHMENT_SEND_UNKNOWN','BRIDGE_UNAVAILABLE','INTERACTION_UNCERTAIN'].includes(error.code);
-      fileSendPlan.fail({unknown:fileSendDispatched&&!definite});
+      const uncertain = fileSendDispatched && (!error?.code ||
+        ['ATTACHMENT_SEND_UNKNOWN','ATTACHMENT_SEND_CONFLICT','BRIDGE_UNAVAILABLE','INTERACTION_UNCERTAIN'].includes(error.code));
+      if (error?.code==="ATTACHMENT_SEND_CONFLICT") attachmentSendTicket.conflict=true;
+      fileSendPlan.fail({unknown:uncertain});
+      if (!uncertain) attachmentSendTicket=null;
+      if (uncertain || ['ATTACHMENT_LEDGER_UNAVAILABLE','INVALID_SEND_ID'].includes(error?.code)) {
+        const key=error?.code==='ATTACHMENT_SEND_CONFLICT'?'attachment.conflict':
+          uncertain?'attachment.stillUnknown':'attachment.unavailable';
+        workflowNotice(t(key));
+        return;
+      }
     }
     throw error;
   } finally {
     if (!sendConfirmed) composerDrafts?.finishSend(draftTicket, false);
     if (state.sendingThreadId === sendKey) state.sendingThreadId = null;
+    if (pendingAttachmentCount()) renderImageTray();
     asyncQuestionCards.refresh();
     els.sendButton.disabled = isSendBlocked();
     updateSendMode();
@@ -5653,8 +5714,8 @@ async function createAndUseWorkspace(event) {
 }
 
 async function selectWorkspace(directory) {
-  if (pendingAttachmentCount() || state.sendingThreadId) { workflowNotice(t("draft.attachments-or-send")); return; }
   if (state.currentThread?.id && !state.currentThread?.draft) return;
+  if (!clearAttachmentDraft("attachment.switch")) return;
   if (!state.currentThread?.draft && createThread() === false) return;
   state.currentThread.cwd = directory;
   setProjectSelection(directory);

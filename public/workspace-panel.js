@@ -752,7 +752,8 @@ export function createWorkspacePanel({panel,toggle,shell,client,t,document:doc=p
     if(item.status==="exists")return wlabel("uploadExists");
     if(item.status==="too-large")return wlabel("uploadTooLarge");
     if(item.status==="cancelled")return wlabel("uploadCancelled");
-    return wlabel("uploadFailed");
+    const code = typeof item.error === "string" && /^[A-Z][A-Z_0-9]{1,48}$/.test(item.error) ? item.error : "";
+    return wlabel("uploadFailed") + (code ? " (" + code + ")" : "");
   }
   const uploader=createUploadBatch({
     getScope:()=>({threadId,rootRevision:context?.rootRevision}),
